@@ -1,0 +1,49 @@
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow/900-italic.css';
+
+html { background: #2b3a78; }
+
+body {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 24px 24px 170px;
+  background: url(/assets/ui/horizon.svg) 0 100% repeat-x;
+  color: #fff6e4;
+  font: 600 clamp(1.0625rem, 2.5vw, 1.375rem)/1.4 Barlow, sans-serif;
+  text-align: center;
+}
+
+h1, p { margin: 0; }
+h1 img { display: block; width: min(80vw, 560px, 90vh); margin: auto; }
+p { max-width: 32em; margin-top: 1em; text-wrap: balance; }
+a { color: #ffbe3d; text-underline-offset: 0.2em; }
+
+.soon {
+  width: fit-content;
+  margin: 0.75em auto 0;
+  padding: 0.2em 0.6em 0.25em;
+  rotate: -3deg;
+  background: #ffbe3d;
+  color: #161d3d;
+  font: italic 900 clamp(1.5rem, 5vw, 2.25rem)/1.1 Barlow, sans-serif;
+  text-transform: uppercase;
+}
+
+/* A phone on its side. */
+@media (max-height: 480px) {
+  body { padding: 12px 24px 48px; background-position-y: calc(100% + 60px); }
+  h1 img { width: 62vh; }
+  p, .soon { margin-top: 0.4em; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body { animation: drift 24s linear infinite; }
+  h1 { animation: bob 3s ease-in-out infinite; }
+}
+
+@keyframes drift { to { background-position-x: -256px; } }
+@keyframes bob { 50% { transform: translateY(8px) rotate(1.2deg); } }
