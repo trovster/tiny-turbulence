@@ -54,6 +54,8 @@ const lockup = (tagline: string) => `<svg class="logo-art" xmlns="http://www.w3.
     <g transform="translate(846 200)">${WINDSOCK}</g>
     ${tagline}
   </g></svg>`
-export const LOGO = lockup(`<text x="500" y="480" text-anchor="middle" ${FONT} font-size="45" fill="#fff" stroke="${INK}" stroke-width="14" stroke-linejoin="round" paint-order="stroke">${TAGLINE}</text>`)
+/** The tagline, and again with a narrower outline: the wide one alone leaves see-through specks inside letters like o. */
+const outlined = (text: string) => text + text.replace('stroke-width="14"', 'stroke-width="7"')
+export const LOGO = lockup(outlined(`<text x="500" y="480" text-anchor="middle" ${FONT} font-size="45" fill="#fff" stroke="${INK}" stroke-width="14" stroke-linejoin="round" paint-order="stroke">${TAGLINE}</text>`))
 /** Without its tagline, for games.trovster.com. */
 export const LETTERING = lockup('')
