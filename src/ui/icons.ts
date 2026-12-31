@@ -14,5 +14,6 @@ export const icons = {
   star: art('<path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.4L12 17.5l-5.8 3.1 1.1-6.4-4.7-4.6 6.5-.9z"/>'),
   lock: art('<path fill="none" stroke="currentColor" stroke-width="2.6" d="M7 11V8a5 5 0 0 1 10 0v3"/><rect x="4" y="10.5" width="16" height="11" rx="2" fill="currentColor"/>'),
   parcel: art('<path fill="#c79a62" d="M2 5h20v16H2z"/><path fill="var(--c)" d="M9 5h6v16H9z"/><path fill="var(--c)" d="M2 10h20v5H2z"/>'), // tied up in the colour --c
+  present: art('<path fill="var(--c)" d="M2 8h20v14H2z"/><path fill="#df3b30" d="M10 8h4v14h-4zM12 8 4 8.5V1zM12 8l8 .5V1z"/>'), // Tiny Tarmac's, in paper of the colour --c
   descend: svg(ArrowDownDoubleIcon),
 }

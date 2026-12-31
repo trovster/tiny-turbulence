@@ -99,7 +99,10 @@ export class UI {
       if (!el.disabled) for (const type of ['pointerenter', 'focus']) el.addEventListener(type, () => this.actions.preview(i))
     })
   }
-  play(round: Round) { this.load = ''; this.update(round, round.onboard, null); this.screen('playing'); this.toast(''); if (document.activeElement instanceof HTMLElement) document.activeElement.blur() }
+  play(round: Round) {
+    this.root.querySelectorAll('.slots i').forEach(el => { el.innerHTML = round.def.id === 'christmas' ? icons.present : icons.parcel })
+    this.load = ''; this.update(round, round.onboard, null); this.screen('playing'); this.toast(''); if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
   pause() { this.$('.paused h2').textContent = BREAKS[document.body.dataset.mood ?? ''] ?? 'Tea break'; this.screen('paused'); this.$('.resume').focus({ preventScroll: true }) }
   results(index: number, round: Round, stars: boolean[], best: Best, record: boolean, onStar: (i: number) => void) {
     this.screen('results')

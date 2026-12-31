@@ -96,13 +96,19 @@ export function stop(kit: Kit, { x, z, yaw }: { x: number; z: number; yaw: numbe
   g.box(WINDOW, 0.9, 0.7, 0.1, { x: 4.8, y: 1.1, z: 0.92 })
   person(c, 0.6, 2.2, s.colour)
 }
+/** A present, the same as in Tiny Tarmac: green paper, two thin red bands, and a bow across them. */
+export function gift(b: Batch, w: number, h: number, { x = 0, y = 0, z = 0 } = {}) {
+  const t = w * 0.12, k = w * Math.SQRT1_2, ry = Math.PI / 4, dark = shade(RED, 0.8)
+  b.box(0x14713c, w, h, w, { x, y, z }).box(0xc22a22, t, h + 0.03, w + 0.03, { x, y, z }).box(0xc22a22, w + 0.03, h + 0.025, t, { x, y, z })
+  for (const s of [-1, 1]) b.cone(RED, w * 0.17, w * 0.36, { x: x + s * k * 0.36, y: y + h + w * 0.07, z: z - s * k * 0.36, rz: s * Math.PI / 2, ry, sx: 0.5 }, 7).box(dark, w * 0.09, 0.05, w * 0.34, { x: x + k * (0.18 + s * 0.1), y: y + h, z: z + k * (0.18 - s * 0.1), ry: ry + s * 0.5 })
+  b.blob(dark, w * 0.08, { x, y: y + h + w * 0.08, z })
+}
 /** What waits in the yard: parcels, or presents at Christmas. */
 export function stacks({ x, z, yaw }: { x: number; z: number; yaw: number }, colours: number[], present: boolean) {
   const b = new Batch(); b.offset = { x, z, ry: yaw }
   for (let i = 0; i < 9; i++) {
-    const u = -11 + i % 3 * 1.6 + (i > 5 ? 0.8 : 0), v = 0.4 + Math.floor(i / 3) * 1.5, c = colours[1 + i % (colours.length - 1)], tape = present ? WHITE : c
-    b.box(present ? c : 0xc79a62, 1.2, 1, 1.2, { x: u, z: v }).box(tape, 1.22, 1.02, 0.34, { x: u, z: v }).box(tape, 0.34, 1.02, 1.22, { x: u, z: v })
-    if (present) for (const s of [-1, 1]) b.blob(WHITE, 0.2, { x: u + s * 0.17, y: 1.1, z: v, sx: 1.3, sy: 0.7 })
+    const u = -11 + i % 3 * 1.6 + (i > 5 ? 0.8 : 0), v = 0.4 + Math.floor(i / 3) * 1.5, c = colours[1 + i % (colours.length - 1)]
+    if (present) gift(b, 1.2, 1, { x: u, z: v }); else b.box(0xc79a62, 1.2, 1, 1.2, { x: u, z: v }).box(c, 1.22, 1.02, 0.34, { x: u, z: v }).box(c, 0.34, 1.02, 1.22, { x: u, z: v })
   }
   return b
 }

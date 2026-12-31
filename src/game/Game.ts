@@ -8,7 +8,7 @@ import { airliner, canopy, model, paintMood, Quad, RACK, RedPlane, sleigh, solid
 import { Light } from '../view/Light'
 import type { MoodName } from '../view/Light'
 import { chevrons, Pointers, ring } from '../view/Pointers'
-import { RED, WHITE, YELLOW } from '../view/Scenery'
+import { gift, RED, WHITE, YELLOW } from '../view/Scenery'
 import { Batch, shade } from '../view/Shapes'
 import { World } from '../view/World'
 import { Bot } from './Bot'
@@ -30,8 +30,7 @@ interface Flight { mesh: Mesh | Group; from: Vector3; to: () => Vector3; age: nu
 /** A parcel tied up in the colour of the strip that it came from, or a present at Christmas. */
 function parcel({ from, look }: Parcel, present: boolean) {
   const c = STRIPS[from].colour, b = new Batch(), h = [1, 0.86, 1.08, 0.92, 1][look] * SIZE * 0.92, w = SIZE * [1, 1.06, 0.96, 1, 1.04][look]
-  b.box(present ? c : 0xc99a60, w, h, w).box(present ? WHITE : c, w * 1.02, h * 1.012, w * 0.34).box(present ? WHITE : c, w * 0.34, h * 1.012, w * 1.02)
-  if (present) for (const s of [-1, 1]) b.blob(WHITE, 0.2, { x: s * 0.17, y: h + 0.08, sx: 1.3, sy: 0.7 }); else b.box(0xfff6e4, w * 0.3, 0.03, w * 0.22, { x: w * 0.3, y: h, z: w * 0.32 })
+  if (present) gift(b, w, h); else b.box(0xc99a60, w, h, w).box(c, w * 1.02, h * 1.012, w * 0.34).box(c, w * 0.34, h * 1.012, w * 1.02).box(0xfff6e4, w * 0.3, 0.03, w * 0.22, { x: w * 0.3, y: h, z: w * 0.32 })
   return solid(b)
 }
 /** Where each parcel stands on the rack, leaning: like the logo, two, two and one on the top. A lean above 0 is to the right. */
