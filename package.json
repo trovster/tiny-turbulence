@@ -1,6 +1,6 @@
 {
   "name": "tiny-turbulence",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Mind the windsock.",
@@ -12,12 +12,16 @@
     "build": "tsc && vite build",
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview --host 0.0.0.0",
+    "startup": "python3 scripts/startup-images.py > /dev/null",
     "artwork": "node scripts/artwork.mjs"
   },
   "dependencies": {
-    "@fontsource/barlow": "^5.3.1"
+    "@fontsource/barlow": "^5.3.1",
+    "@hugeicons/core-free-icons": "^4.5.2",
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.3"
   }

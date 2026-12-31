@@ -1,6 +1,7 @@
-// Draws everything in public/assets/ from src/ui/logo.ts: npm run artwork
-// Needs Playwright's headless Chromium (or Chrome, with CHROME_BIN) and ImageMagick. See docs/artwork.md.
-import { execFileSync } from 'node:child_process'
+// Draws everything in public/assets/ from src/ui/logo.ts and the game itself: npm run artwork
+// Needs `npm run dev` running (default http://localhost:5173/, or ARTWORK_URL), Playwright's headless Chromium (or Chrome, with
+// CHROME_BIN) and ImageMagick. See docs/artwork.md.
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -28,9 +29,32 @@ for (const [name, size] of [['favicon-32', 32], ['apple-touch-icon', 180], ['ico
 }
 draw('public/assets/ui/logo.webp', 1500, 1100, LOGO, '-trim', '+repage', '-resize', '1200x', '-quality', '90')
 draw('brand/lettering.webp', 1500, 1100, LETTERING, '-trim', '+repage', '-resize', '1200x', '-quality', '90')
-draw('public/assets/img/og-image.jpg', 1200, 630, `<style>
-  body { height: 630px; background: #2b3a78 url(data:image/svg+xml;base64,${base64('public/assets/ui/horizon.svg')}) 0 100% repeat-x }
-  .logo { position: absolute; left: 270px; top: 52px; width: 660px }
-  p { position: absolute; left: 0; right: 0; bottom: 38px; margin: auto; width: fit-content; padding: 4px 22px 8px; rotate: -3deg; background: #ffbe3d; color: #161d3d; font: italic 900 52px/1.1 Barlow }
-</style><div class="logo">${LOGO}</div><p>COMING SOON</p>`, '-quality', '88')
-rmSync(work, { recursive: true })
+
+// The social card: the title screen without its buttons, and four parcels on their way in to Little Drifting.
+const SCENE = `(async () => {
+  const g = game; g.start(0)
+  const s = g.round, bot = g.bot = new Bot(s)
+  while (!(s.onboard === 4 && s.plane.y < 17 && s.plane.vy < -1)) s.step(1 / 120, bot.input())
+  s.events = []; g.shown = s.onboard; g.view.framing = { ...g.view.framing, low: 74, high: 74, lead: 0 }
+  g.mode = 'title'; g.ui.title(); g.show(0); g.look(0, true)
+  document.head.insertAdjacentHTML('beforeend', '<style>.levels, .keys, .tools, .hud, .touch-controls, .toast { display: none !important }</style>')
+  await new Promise(r => setTimeout(r, 300))
+})()`
+const chrome = spawn(BIN, ['--headless', '--remote-debugging-port=0', `--user-data-dir=${work}/profile`, '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio', 'about:blank'], { stdio: 'ignore' })
+const wait = async (what, ready) => { for (let t = 0; t < 200; t++) { const r = await ready(); if (r) return r; await new Promise(r => setTimeout(r, 100)) } throw new Error(`Gave up waiting for ${what}`) }
+try {
+  const file = join(work, 'profile/DevToolsActivePort')
+  const port = await wait('Chrome', () => existsSync(file) && readFileSync(file, 'utf8').split('\n')[1] && readFileSync(file, 'utf8').split('\n')[0])
+  const ws = new WebSocket((await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find(t => t.type === 'page').webSocketDebuggerUrl), waiting = new Map()
+  await new Promise((yes, no) => { ws.onopen = yes; ws.onerror = no })
+  ws.onmessage = ({ data }) => { const { id, result, error } = JSON.parse(data); waiting.get(id)?.(error ? Promise.reject(new Error(error.message)) : result); waiting.delete(id) }
+  const send = (method, params = {}) => new Promise(done => { const id = Math.random() * 1e9 | 0; waiting.set(id, done); ws.send(JSON.stringify({ id, method, params })) })
+  const run = async expression => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description); return r.result.value }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 630, deviceScaleFactor: 2, mobile: false }) // twice the size, for smooth edges
+  await send('Page.navigate', { url: process.env.ARTWORK_URL ?? 'http://localhost:5173/' })
+  await wait('the game', () => run("!!window.game && !document.getElementById('splash')"))
+  await run(SCENE)
+  writeFileSync(join(work, 'card.png'), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+  execFileSync('magick', [join(work, 'card.png'), '-resize', '1200x630', '-quality', '86', '-strip', join(ROOT, 'public/assets/img/og-image.jpg')])
+  ws.close()
+} finally { chrome.kill('SIGKILL'); rmSync(work, { recursive: true, force: true, maxRetries: 4 }) }
