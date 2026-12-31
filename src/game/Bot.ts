@@ -1,4 +1,4 @@
-import { clearing, onStrip, STRIPS } from './Country'
+import { atAirport, clearing, STRIPS } from './Country'
 import { CRUISE, IDLE, SLOW } from './Plane'
 import type { Drive } from './Plane'
 import { ahead, angle, bearing, clamp, far, seen } from './Space'
@@ -25,14 +25,16 @@ export function approach(from: Pose, to: Pose, r: number) {
 export class Bot {
   private round: Round
   private final = false
-  private weave = 0
+  private back = false
   private away = false
+  private climbing = false
   constructor(round: Round) { this.round = round }
   input(): Drive {
     const { round: r } = this, { plane, target } = r
     if (r.busy || r.done || r.spun > 0) return IDLE
     const horn = r.flocks.some(f => f.together && far(f, plane) < 42 && Math.abs(angle(bearing(plane, f) - plane.track)) < 1) || r.drones.some(d => (d.thief && r.onboard || d.carried) && far(d, plane) < 45)
-    if (plane.grounded) { this.final = false; return this.roll() }
+    if (plane.grounded) { this.final = false; this.climbing = true; return this.roll() }
+    if (this.climbing &&= plane.y < 11) return { ...IDLE, horn } // straight on until it's above the rooftops
     const duck = plane.y > 9.5 && [8, 20, 32].some(m => (r.airliner?.rough(ahead({ ...plane, yaw: plane.track }, m)) ?? 0) > 0.15) // under the wake
     if (target.stop === undefined) { // straight at it, or straight on for a while if it's too close to turn towards
       const d = far(plane, target), off = Math.abs(angle(bearing(plane, target) - plane.track))
@@ -64,18 +66,16 @@ export class Bot {
   /** The most that it will turn without tipping the stack over. */
   private get most() { return Math.min(1, 0.95 - this.round.onboard * 0.075) }
   private head(yaw: number): Drive { const off = angle(yaw - this.round.plane.track); return { ...IDLE, steer: clamp(-off * 1.6, -this.most, this.most) } }
-  /** Down on the grass: stop if there's a reason to, or turn into the wind and go. */
+  /** On the ground: stop if there's a reason to, find room for a run up, turn into the wind and go. */
   private roll(): Drive {
-    const { round: r } = this, { plane } = r, i = STRIPS.reduce((a, s, i) => far(s, plane) < far(STRIPS[a], plane) ? i : a, 0), s = STRIPS[i]
-    if (onStrip(plane) && (r.waiting.includes(i) || i === 0 && !r.waiting.length && r.onboard === 5)) return { ...IDLE, brake: 1 }
-    if (!r.settled) return { ...IDLE, brake: 1 } // see which way the windsock ends up
-    const yaw = r.into(s), line = { ...s, yaw }, at = seen(line, plane), room = s.length / 2 - at.ahead
-    if (this.weave > 0 || room < 28) { // too near the end: go back down the strip first
-      this.weave = room < 58 ? 1 : 0
-      const off = angle(yaw + Math.PI + clamp(at.left * 0.08, -0.5, 0.5) - plane.yaw)
-      return { ...IDLE, steer: clamp(-off * 2, -1, 1), throttle: Math.abs(off) < 0.5 && plane.v < 6 ? 0.6 : 0, brake: Math.abs(off) > 1 && plane.v > 2 ? 1 : 0 }
-    }
+    const { round: r } = this, { plane, target, route } = r, s = STRIPS[r.here]
+    const go = (way: number, most: number): Drive => { const off = angle(way - plane.yaw), v = Math.abs(off) > 0.5 ? 2.5 : most; return { ...IDLE, steer: clamp(-off * 2, -1, 1), throttle: plane.v < v ? 1 : 0, brake: plane.v > v + 1 ? 1 : 0 } }
+    if (route) return target.kind === 'terminal' && far(plane, target) < 3 ? { ...IDLE, brake: 1 } : go(bearing(plane, route), route.metres < 14 ? 4 : 8)
+    if (!s || r.calling) return { ...IDLE, brake: 1 }
+    const yaw = r.into(s), at = seen({ ...s, yaw }, plane)
+    this.back = target.kind === 'start' || this.back && at.ahead > -6 && !atAirport(plane)
+    if (this.back) return go(yaw + Math.PI + clamp(at.left * 0.08, -0.5, 0.5), 7)
     const off = angle(yaw - clamp(at.left * 0.05, -0.4, 0.4) - plane.yaw)
-    return { ...IDLE, steer: clamp(-off * 2, -1, 1), throttle: Math.abs(off) < 0.35 ? 1 : 0 }
+    return { ...IDLE, steer: clamp(-off * 2, -1, 1), throttle: Math.abs(off) < 0.35 && r.settled ? 1 : 0, brake: r.settled ? 0 : 1 } // see which way the windsock ends up
   }
 }

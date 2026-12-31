@@ -30,12 +30,12 @@ for (const [name, size] of [['favicon-32', 32], ['apple-touch-icon', 180], ['ico
 draw('public/assets/ui/logo.webp', 1500, 1100, LOGO, '-trim', '+repage', '-resize', '1200x', '-quality', '90')
 draw('brand/lettering.webp', 1500, 1100, LETTERING, '-trim', '+repage', '-resize', '1200x', '-quality', '90')
 
-// The social card: the title screen without its buttons, and four parcels on their way in to Little Drifting.
+// The social card: the title screen without its buttons, and five parcels taking off from Upper Draught Airport.
 const SCENE = `(async () => {
   const g = game; g.start(0)
   const s = g.round, bot = g.bot = new Bot(s)
-  while (!(s.onboard === 4 && s.plane.y < 17 && s.plane.vy < -1)) s.step(1 / 120, bot.input())
-  s.events = []; g.shown = s.onboard; g.view.framing = { ...g.view.framing, low: 74, high: 74, lead: 0 }
+  while (!(s.onboard === 5 && s.plane.y > 7)) s.step(1 / 120, bot.input())
+  s.events = []; g.shown = s.onboard; g.view.framing = { ...g.view.framing, low: 84, high: 84, lead: 0 }
   g.mode = 'title'; g.ui.title(); g.show(0); g.look(0, true)
   document.head.insertAdjacentHTML('beforeend', '<style>.levels, .keys, .tools, .hud, .touch-controls, .toast { display: none !important }</style>')
   await new Promise(r => setTimeout(r, 300))

@@ -3,8 +3,8 @@ import type { MeshBasicMaterial, Object3D } from 'three'
 import { Haptics } from '../Haptics'
 import { billed, store, UI, unlocked } from '../ui/UI'
 import { Overhead } from '../view/Camera'
-import { Birds, Funnel, Puffs, searchlight, Trail } from '../view/Effects'
-import { airliner, canopy, model, paintMood, Quad, RACK, RedPlane, sleigh, solid } from '../view/Fleet'
+import { Birds, Funnel, Puffs, searchlight, Trail, words } from '../view/Effects'
+import { airliner, canopy, model, paintMood, Quad, RACK, RedPlane, sleigh, solid, TITLE } from '../view/Fleet'
 import { Light } from '../view/Light'
 import type { MoodName } from '../view/Light'
 import { chevrons, Pointers, ring } from '../view/Pointers'
@@ -12,7 +12,7 @@ import { RED, WHITE, YELLOW } from '../view/Scenery'
 import { Batch, shade } from '../view/Shapes'
 import { World } from '../view/World'
 import { Bot } from './Bot'
-import { hutOf, STRIPS } from './Country'
+import { AIRPORT, atAirport, hutOf, STRIPS, TERMINALS } from './Country'
 import { JET, OVERHEAD, REACH, WAKE_LASTS } from './Hazards'
 import { Input } from './Input'
 import { FAST, HIGH, IDLE } from './Plane'
@@ -133,8 +133,9 @@ export class Game {
     for (const o of [...this.cast.children, ...this.flights.map(f => f.mesh)]) bin(o)
     this.waiting.clear(); this.grass.clear(); this.flights = []
     this.flocks = round.flocks.map(() => new Birds()); this.drones = round.drones.map(d => new Quad(d.thief)); this.funnels = round.tornados.map(() => new Funnel())
-    this.jet = round.airliner && model(id === 'christmas' ? sleigh() : airliner()); this.trail = round.airliner && new Trail()
-    for (const i of round.waiting) { const m = parcel({ from: i, look: i % 5 }, this.christmas), s = STRIPS[i], p = ahead(s, -1, s.side * -9.6); m.position.set(p.x, 0, p.z); m.rotation.y = i; m.scale.setScalar(1.3); this.waiting.set(i, m) }
+    this.jet = round.airliner && model(id === 'christmas' ? sleigh() : airliner(undefined, undefined, true)); this.trail = round.airliner && new Trail()
+    const { jet } = this; if (jet && id !== 'christmas') void document.fonts.load('italic 900 100px Barlow').then(() => jet.add(words(TITLE.text, TITLE.colour, TITLE.width, 0, TITLE.z, { ry: -Math.PI / 2, y: TITLE.y })))
+    for (const i of round.waiting) { const m = parcel({ from: i, look: i % 5 }, this.christmas), s = STRIPS[i], { bay } = round.terminal, p = i === AIRPORT ? { x: bay.x, z: bay.z - 9.6 } : ahead(s, -1, s.side * -9.6); m.position.set(p.x, 0, p.z); m.rotation.y = i; m.scale.setScalar(1.3); this.waiting.set(i, m) }
     this.cast.add(...this.flocks.map(f => f.mesh), ...this.drones.map(d => d.root), ...this.funnels.map(f => f.mesh), ...this.waiting.values(), ...(this.jet && this.trail ? [this.jet, this.trail.mesh] : []))
     this.scene.add(this.world.root)
     this.shown = round.onboard; this.accumulator = 0; this.ending = 0; this.last = performance.now(); this.input.clear(); this.show(0)
@@ -194,11 +195,11 @@ export class Game {
     const lands = (k: number) => () => { this.shown = Math.max(this.shown, Math.min(k + 1, s.onboard)); sound('pickup', k + 1) }
     switch (e.type) {
       case 'airborne': if (!this.index && !store.best('morning')) this.tell('arrow', 'Follow the arrow to the next strip'); break
-      case 'touch': sound('touch', e.power); feel('touch'); if (e.power! > 2.4) shake(0.3); this.puffs.burst(x, 0.3, z, [DUST, 0xb4d673], 8, 0.34, 4, 4); break
+      case 'touch': if (s.target.kind === 'terminal') say(`Follow the yellow lines to ${s.terminal.name}`); sound('touch', e.power); feel('touch'); if (e.power! > 2.4) shake(0.3); this.puffs.burst(x, 0.3, z, [DUST, 0xb4d673], 8, 0.34, 4, 4); break
       case 'load': {
         const m = this.waiting.get(e.stop!)!, k = n - 1; m.visible = false
         this.fly(e.item!, m.position.clone(), () => this.slot(k), 0.55, 4, lands(k))
-        if (n === CAPACITY) { say('That’s all five! Back to the sorting office'); sound('full') } else say(`${n} of ${CAPACITY}. ${this.ui.touch ? 'Faster' : '↑'} to take off`)
+        if (n === CAPACITY) { say('That’s all five! Back to the sorting office'); sound('full') } else say(`${n} of ${CAPACITY}. ${s.target.kind === 'start' ? 'Taxi round for a run-up' : `${this.ui.touch ? 'Faster' : '↑'} to take off`}`)
         break
       }
       case 'unload': { this.shown = n; const h = hutOf(STRIPS[0]), p = ahead(h, 5.5, (n - 2) * 1.6); this.fly(e.item!, this.slot(n), () => new Vector3(p.x, 0.2, p.z), 0.5, 3.6, () => { this.puffs.burst(p.x, 1, p.z, [STRIPS[e.item!.from].colour, WHITE], 10, 0.24, 5); sound('drop', n) }, 4); break }
@@ -208,7 +209,7 @@ export class Game {
       case 'bill': {
         const b = e.bill!
         if (b === 'sock') sound('clang'); else sound('bump', 6)
-        shake(0.8); feel('lost'); this.puffs.burst(x, Math.max(1, y), z, { tree: [0x86a94a, 0x6f8f3c], hedge: [0x5f7f3a, 0x86a94a], drone: [0x26272d, 0xf5933a, WHITE], sock: [0xff8a3c, WHITE], roof: [0xb5533f, 0xf2ead8, 0x5f6d7c] }[b], 18, 0.36, 7)
+        shake(0.8); feel('lost'); this.puffs.burst(x, Math.max(1, y), z, { tree: [0x86a94a, 0x6f8f3c], hedge: [0x5f7f3a, 0x86a94a], drone: [0x26272d, 0xf5933a, WHITE], sock: [0xff8a3c, WHITE], roof: [0xb5533f, 0xf2ead8, 0x5f6d7c], jet: [WHITE, 0x178a93] }[b], 18, 0.36, 7)
         say(billed(b), true); break
       }
       case 'scatter': sound('birds', 1, Math.max(0.3, near)); break
@@ -220,6 +221,8 @@ export class Game {
       case 'overhead': this.tell('jet', this.christmas ? 'Look out, he’s behind schedule!' : 'Airliner overhead! Duck under its wake'); break
       case 'wake': shake(0.35); feel('bump'); break
       case 'wind': sound('wind'); if (!quiet) this.later(() => this.ui.toast('The wind’s gone round. Check the windsock')); break
+      case 'ready': say(`Room to go! Face the wind, then ${this.ui.touch ? 'Faster' : '↑'}`); break
+      case 'wrong': say(`That’s ${TERMINALS[e.stop!].name}. You want ${s.terminal.name}`, true); break
       case 'around': sound('around'); say('Missed it. Round again'); break
       case 'edge': say('That’s the next postcode. Turning back', true); break
       case 'done': sound('done'); feel('done'); this.puffs.burst(x, 2.4, z, [YELLOW, WHITE, 0x4fb0c9, RED], 44, 0.3, 11); this.ending = 1.8; break
@@ -240,19 +243,19 @@ export class Game {
     for (const e of s.events.splice(0)) this.react(e)
     this.show(dt); this.exhaust(dt); this.puffs.update(dt); this.airborne(dt); this.look(dt)
     this.world!.update(dt, s.clock, s.wind, this.view.focus, this.view.reach, plane, clamp(1 - (plane.y - 4) / 12, 0, 1))
-    const { target } = s, playing = this.mode === 'playing' && !s.done, tint = target.stop ? shade(STRIPS[target.stop].colour, 1.15) : target.kind === 'office' ? YELLOW : WHITE
-    const label = this.pointers.update(this.red.root.position, playing && !s.busy ? target : undefined, s.clock, tint, { round: 11, close: target.kind === 'parcel' ? 16 : 44, high: target.kind === 'drone' ? HIGH + 3 : target.kind === 'parcel' ? 3 : 7 })
+    const { target } = s, playing = this.mode === 'playing' && !s.done, tint = target.kind === 'terminal' ? shade(s.terminal.colour, 1.15) : target.stop ? shade(STRIPS[target.stop].colour, 1.15) : target.kind === 'office' ? YELLOW : WHITE
+    const label = this.pointers.update(this.red.root.position, playing && !s.busy ? target : undefined, s.clock, tint, { via: s.route, round: 11, close: target.kind === 'parcel' ? 16 : target.kind === 'terminal' || target.kind === 'start' ? 9 : 44, high: target.kind === 'drone' ? HIGH + 3 : target.kind === 'parcel' ? 3 : 7 })
     this.way.visible = playing && !this.index && !plane.grounded && target.stop !== undefined
     if (this.way.visible) { const strip = STRIPS[target.stop!], yaw = s.into(strip), p = ahead({ ...strip, yaw }, -strip.length / 2 - 17); this.way.position.set(p.x, 0.14, p.z); this.way.rotation.y = yaw }
-    this.halo.visible = playing && target.kind === 'parcel'; this.halo.position.set(target.x, 0.2, target.z); this.halo.rotation.y = s.clock; this.halo.scale.setScalar(1 + Math.sin(s.clock * 5) * 0.05)
+    this.halo.visible = playing && !s.busy && (target.kind === 'parcel' || target.kind === 'terminal' || target.kind === 'start'); this.halo.position.set(target.x, 0.2, target.z); this.halo.rotation.y = s.clock; this.halo.scale.setScalar(1 + Math.sin(s.clock * 5) * 0.05)
     if (this.mode === 'playing') {
-      const roar = Math.max(s.airliner?.flying ? 1 - far(s.airliner, plane) / 130 : 0, ...s.tornados.map(t => 0.8 * (1 - far(t, plane) / (REACH * 1.6))), 0), power = this.input.throttle ? 1 : this.input.brake || this.input.descend || plane.grounded ? 0 : 0.45
+      const roar = Math.max(s.airliner?.flying ? 1 - far(s.airliner, plane) / 130 : 0, ...s.tornados.map(t => 0.8 * (1 - far(t, plane) / (REACH * 1.6))), 0), power = this.input.throttle ? plane.power : this.input.brake || this.input.descend || plane.grounded ? 0 : 0.45
       this.coach()
       this.jammed = s.stuck && this.input.throttle && plane.v < 1.6 ? this.jammed + dt : 0
       if (this.jammed > 1.5) { this.jammed = -4; this.ui.toast(`${this.ui.touch ? 'Tap ↻' : 'Press R'} to go back to the strip`) }
       this.sound?.update({ speed: Math.min(1, plane.v / FAST), throttle: power, horn: this.input.horn, sway: s.sway, wind: s.def.wind / 7, roar })
       this.haptics.loop(plane.grounded && plane.v > 4 ? FEEL.roll : s.sway > 0.7 ? FEEL.sway : undefined)
-      const p = label && new Vector3(label.x, plane.y, label.z).project(this.view.camera), what = target.stop === undefined ? target.kind === 'drone' ? 'Thief' : 'Parcel' : STRIPS[target.stop].name, w = this.canvas.clientWidth, h = this.canvas.clientHeight
+      const p = label && new Vector3(label.x, plane.y, label.z).project(this.view.camera), what = target.kind === 'drone' ? 'Thief' : target.kind === 'parcel' ? 'Parcel' : target.kind === 'terminal' ? s.terminal.name : target.kind === 'start' ? 'Take-off' : STRIPS[target.stop!].name, w = this.canvas.clientWidth, h = this.canvas.clientHeight
       const beside = p ? (p.x + 1) / 2 * w + label!.side * 84 : 0, x = clamp(beside, 100, w - 100), under = Math.abs(beside - x) > 20 ? 32 : 0 // no room beside the arrow
       this.ui.update(s, this.shown, p ? { x, y: clamp((1 - p.y) / 2 * h + under, Math.max(110, h * 0.17), h - 20), text: `${what} ${label.metres} m` } : null)
       if (s.done && (this.ending -= dt) <= 0) this.finish()
@@ -264,7 +267,7 @@ export class Game {
   private show(dt: number) {
     const s = this.round, { plane } = s, { root } = this.red, at = plane.between(this.accumulator / STEP)
     root.position.set(at.x, at.y, at.z); root.rotation.set(-at.pitch, at.yaw, at.roll)
-    this.red.spin(dt, plane.grounded && plane.v < 1 && !this.input.throttle ? 0.2 : 0.4 + plane.v / FAST * 0.6)
+    this.red.spin(dt, plane.grounded ? 0.2 + plane.power * 0.6 : 0.4 + plane.v / FAST * 0.6)
     this.lamp.position.set(at.x, 0, at.z); this.lamp.rotation.y = at.yaw; (this.lamp.material as MeshBasicMaterial).opacity = this.beam * (1 - at.y / HIGH * 0.6)
     s.flocks.forEach((f, i) => this.flocks[i].update(f, s.clock)); s.tornados.forEach((t, i) => this.funnels[i].update(t, s.clock))
     s.drones.forEach((d, i) => {
@@ -288,7 +291,7 @@ export class Game {
   private exhaust(dt: number) {
     const s = this.round, { plane } = s, rand = () => Math.random() - 0.5, fast = this.mode === 'playing' && this.input.throttle > 0
     if (Math.random() < dt * (fast ? 22 : 3)) { const p = this.red.root.localToWorld(new Vector3(0.7, 0.9, 2.6)); this.puffs.add(p.x, p.y, p.z, fast ? 0xc9c4bd : 0xe4e0d8, 0.22 + Math.random() * 0.2, 0.8, plane.gx * 0.3 + s.wind.x, 0.8, plane.gz * 0.3 + s.wind.z) }
-    if (plane.grounded && Math.random() < dt * plane.v * 1.7) { const p = this.red.root.localToWorld(new Vector3(rand() * 2.6, 0.1, -1)); this.puffs.add(p.x, 0.2, p.z, Math.random() < 0.5 ? DUST : 0xb4d673, 0.24 + Math.random() * 0.24, 0.6, rand() * 2, 1.4, rand() * 2, 4) }
+    if (plane.grounded && Math.random() < dt * plane.v * 1.7) { const p = this.red.root.localToWorld(new Vector3(rand() * 2.6, 0.1, -1)); this.puffs.add(p.x, 0.2, p.z, Math.random() < 0.5 ? DUST : atAirport(plane) ? 0xc9c4bd : 0xb4d673, 0.24 + Math.random() * 0.24, 0.6, rand() * 2, 1.4, rand() * 2, 4) }
     for (const t of s.tornados) if (Math.random() < dt * 12) { const a = Math.random() * 6.3; this.puffs.add(t.x + Math.cos(a) * 5, 0.4, t.z + Math.sin(a) * 5, [DUST, 0x7a5a40, 0x86a94a][Math.floor(Math.random() * 3)], 0.4, 1.1, Math.sin(a) * 12, 9, -Math.cos(a) * 12) }
   }
   private airborne(dt: number) {

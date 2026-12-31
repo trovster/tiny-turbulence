@@ -1,4 +1,4 @@
-![Tiny Turbulence: Mind the windsock. A red plane piled with parcels flies over a river and yellow fields to a grass strip.](public/assets/img/og-image.jpg)
+![Tiny Turbulence: Mind the windsock. A red plane piled with parcels takes off from Upper Draught Airport, past the control tower and a windsock.](public/assets/img/og-image.jpg)
 
 # Tiny Turbulence
 
@@ -8,9 +8,13 @@
 <br>
 [Find out more](https://games.trovster.com/tiny-turbulence/)
 
-A little red plane does the post round for eight villages. It was built for one parcel, and there are five. Collect them from the short grass strips and bring them back to the sorting office, stacked as high as they go.
+A little red plane does the post round for seven villages and an airport. It was built for one parcel, and there are five. Collect them from the short grass strips and bring them back to the sorting office, stacked as high as they go.
 
 Follow the arrow: it says which strip is next and how far it is. The windsock says which way to land. Fly in at its open end, so that the wind slows you down. Come in the other way and you run out of grass, and there's a hedge at the end. You can't stop in mid-air, so if you miss the strip, go round again. Watch the plane's shadow to see how high you are.
+
+The plane needs a run-up. Once a parcel is on, the arrow points to the start of the strip if there isn't room to take off: taxi back there, turn round to face the wind, and go.
+
+Upper Draught Airport, in the bottom right of the map, has two runways and three terminals. Land on the one that the arrow points to, then follow the yellow lines to the terminal that has your parcel, and back out to a runway. The big plane on its stand costs £500 to scratch. Market Rolling, the town in the top right, has nowhere to land.
 
 Every parcel makes the plane sway more. Bank too hard and the top one goes overboard, so slow down before you turn. It has a parachute: swoop down and snatch it back.
 
@@ -31,7 +35,7 @@ There are three stars a shift: finish it, beat the time, and leave every windsoc
 | Crosswind | More wind, from every direction, and the first drones |
 | Night | Lamps along the strips, a landing light, and airliners |
 | Storm | Rain, strong wind and tornados |
-| Christmas | Presents, snow, and somebody else with a lot of deliveries |
+| Christmas | Presents, snow, and somebody else with a lot of deliveries, and nine reindeer |
 
 ## Controls
 
@@ -64,7 +68,7 @@ node tests/play.mjs  # the bot works every shift and reports its time
 Three.js, TypeScript and Vite; every model is built in code. The simulation draws nothing, so the tests replay whole shifts:
 
 - `src/game/Plane.ts` is how the plane flies, lands and rolls.
-- `src/game/Country.ts` is the map: the strips, windsocks, villages, hedges, lanes and river.
+- `src/game/Country.ts` is the map: the strips, the airport and its yellow lines, the town, windsocks, villages, hedges, lanes and river.
 - `src/game/Hazards.ts` has the birds, drones, tornados and airliners.
 - `src/game/Round.ts` has the shifts and the rules, and `Bot.ts` the pilot who sets the times to beat and plays behind the title.
 - `src/view/` draws it all, and `src/game/Game.ts` puts the two together.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test, { after } from 'node:test'
 import { modules } from './harness.mjs'
 
-const { server, result: [{ Round, SHIFTS }, { STRIPS, onStrip }, { ahead, angle, bearing, clamp, far, seen }] } = await modules(['game/Round', 'game/Country', 'game/Space'])
+const { server, result: [{ Round, SHIFTS }, { STRIPS }, { ahead, angle, bearing, clamp, far, seen }] } = await modules(['game/Round', 'game/Country', 'game/Space'])
 after(() => server.close())
 const DT = 1 / 120, DELAY = 0.2, OFF = { steer: 0, throttle: 0, brake: 0, descend: false, horn: false }
 
@@ -11,7 +11,13 @@ function person(r) {
   const late = []; let leg = 'join', wide = 0, was, rate = 0, steer = 0
   const keys = () => {
     const { plane: p, target: to } = r, d = { ...OFF }
-    if (p.grounded) { const i = STRIPS.indexOf(onStrip(p)); leg = 'join'; late.length = 0; d[r.waiting.includes(i) || i === 0 && r.onboard && !r.waiting.length ? 'brake' : 'throttle'] = 1; return d }
+    const press = d => { late.push(d); return late.length > DELAY / DT ? late.shift() : OFF }
+    if (p.grounded) { // drive to where the arrow points, or else stop for a parcel, or else turn into the wind and go
+      leg = 'join'
+      const drive = to.kind === 'terminal' || to.kind === 'start', s = STRIPS[r.here], off = angle((drive ? bearing(p, r.route ?? to) : s ? r.into(s) : p.yaw) - p.yaw), slow = drive || Math.abs(off) > 0.3
+      if (!drive && r.calling || to.kind === 'terminal' && far(p, to) < 5) return press({ ...d, brake: 1 })
+      return press({ ...d, steer: Math.abs(off) > 0.2 ? -Math.sign(off) : 0, throttle: !slow || p.v < (Math.abs(off) > 0.6 ? 2 : 6) ? 1 : 0 })
+    }
     let want, goal = to
     if (to.stop === undefined) { want = bearing(p, to); d.descend = to.kind === 'parcel' && far(p, to) < 85 && Math.abs(angle(want - p.track)) < 0.45; d.horn = to.kind === 'drone' }
     else {
@@ -27,7 +33,7 @@ function person(r) {
     d.steer = Math.abs(off) < (d.descend ? 0.3 : 0.16) || r.sway > 0.72 ? 0 : -Math.sign(off)
     if (r.onboard > 3 && Math.abs(off) > 0.3) d.brake = 1 // "Slow down to turn"
     if (r.flocks.some(f => f.together && far(f, p) < 48)) d.horn = true
-    late.push(d); return late.length > DELAY / DT ? late.shift() : OFF
+    return press(d)
   }
   return () => { const d = keys(); steer += Math.sign(d.steer - steer) * Math.min(Math.abs(d.steer - steer), (d.steer && d.steer * steer >= 0 ? 4 : 7) * DT); return { ...d, steer } } // as Input.ts does
 }

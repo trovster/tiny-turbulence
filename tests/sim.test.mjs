@@ -40,9 +40,18 @@ test('map: nothing lies on a place name, or hides it from the camera, which look
 test('plane: it needs a run up, climbs by itself, and never stops in the air', () => {
   const r = shift(); r.time = 0
   run(r, 1); assert(r.plane.grounded); assert.equal(r.time, 0, 'the clock waits for you')
-  const t = run(r, 9, { throttle: 1 }, r => !r.plane.grounded); assert(t > 1 && t < 4, `off the ground in ${t.toFixed(1)} s`)
+  const t = run(r, 9, { throttle: 1 }, r => !r.plane.grounded); assert(t > 2.5 && t < 4.5, `off the ground in ${t.toFixed(1)} s`)
   run(r, 8, { throttle: 1 }); run(r, 8, { brake: 1 })
   assert(Math.abs(r.plane.y - P.HIGH) < 1); assert(r.plane.v > 14, 'flat out on the brake it still flies')
+})
+test('plane: from the end of any strip, in any wind and with any load, it takes a proper run and is off the ground by halfway', () => {
+  for (const [i, s] of C.STRIPS.entries()) for (const wind of [0, 4, 8]) for (let blows = 0; blows < 360; blows += 45) for (const n of [0, i ? 5 : 4]) {
+    const r = carrying(shift({ winds: [blows], wind }), n); r.waiting = []; r.plane.put(s); r.recover()
+    const from = { x: r.plane.x, z: r.plane.z }; run(r, 9, { throttle: 1 }, r => !r.plane.grounded)
+    const rolled = far(from, r.plane), about = `${rolled.toFixed(1)} m along ${s.name} (${s.length} m) with ${n} on and a wind of ${wind}`
+    assert(!r.plane.grounded, about); assert(rolled > 10, about); assert(rolled + 6 < s.length / 2, about)
+    run(r, 5, { throttle: 1 }); assert.equal(r.owed, 0, `straight on it hits something after ${about}`)
+  }
 })
 test('plane: holding descend comes down, letting go climbs away, and only short grass can be landed on', () => {
   const r = up(shift()); run(r, 6, { descend: true }); assert(!r.plane.grounded); assert(Math.abs(r.plane.y - P.SKIM) < 0.6, `skims at ${r.plane.y.toFixed(1)} m`)
@@ -64,10 +73,33 @@ test('landing: nearly lined up is near enough', () => {
   for (const [left, off] of [[9, 0], [-9, 0], [0, 0.35], [6, -0.3]]) { const r = shift(), s = C.STRIPS[6]; up(r, { ...ahead(s, -s.length / 2 - 75, left), yaw: s.yaw + off }); run(r, 14, { descend: true }); assert(C.onStrip(r.plane) && r.plane.grounded, `${left} m and ${off} out`) }
 })
 test('round: five parcels go on, one at each strip, and come off at the sorting office', () => {
-  const r = shift(), park = i => { r.plane.put({ ...C.STRIPS[i] }); run(r, 1) }
+  const r = shift(), park = i => { r.plane.put({ ...C.STRIPS[i] }); run(r, 3) }
   park(0); assert.equal(r.onboard, 0)
-  for (const i of [3, 8, 6, 5, 4]) { park(i); assert.equal(r.stack.at(-1).from, i); park(i) }
+  for (const i of [3, 8, 6, 5, 4]) { park(i); assert.equal(r.stack.at(-1).from, i); assert(far(r.plane, C.STRIPS[i]) < 0.1, 'it stays where you stopped'); park(i) }
   assert.equal(r.onboard, 5); assert.equal(r.target.kind, 'office'); park(0); run(r, 3); assert(r.done); assert.equal(r.lost, 0)
+})
+test('take-off: it points you back to the start of the strip when there is less than half of it left', () => {
+  const r = shift({ winds: [90, 90, 90] }), s = C.STRIPS[8], yaw = r.into(s), at = d => ({ ...ahead({ ...s, yaw }, d), yaw })
+  r.plane.put(at(20)); run(r, 3); assert.equal(r.onboard, 1); assert.equal(r.target.kind, 'start'); assert(S.seen({ ...s, yaw }, r.target).ahead < -s.length / 3); kinds(r)
+  r.plane.put({ ...at(5), yaw: yaw + Math.PI }); run(r, 3, { throttle: 1 }); assert(r.plane.grounded, 'room to turn round is not a run-up'); assert(kinds(r).includes('ready')); assert.notEqual(r.target.kind, 'start')
+  r.plane.put(at(-20)); run(r, 9, { throttle: 1 }, r => !r.plane.grounded); assert(S.seen({ ...s, yaw }, r.plane).ahead < 6)
+})
+test('airport: the parcel is at one terminal, and the runway is the one that faces the wind', () => {
+  for (const [terminal, blows, runway] of [[0, 90, 7], [1, 270, 7], [2, 0, 9], [1, 180, 9]]) {
+    const r = shift({ stops: [7, 6, 5, 4, 3], terminal, winds: [blows] }), stop = i => { r.plane.put({ ...C.TERMINALS[i].bay, yaw: Math.PI }); run(r, 3) }
+    r.plane.put({ ...C.STRIPS[runway] }); run(r, 3); assert.equal(r.onboard, 0, 'not on the runway'); assert.deepEqual([r.target.kind, r.target.x], ['terminal', C.TERMINALS[terminal].bay.x])
+    stop((terminal + 1) % 3); assert.equal(r.onboard, 0); assert(kinds(r).includes('wrong')); stop(terminal); assert.equal(r.onboard, 1); assert.deepEqual([r.target.kind, r.target.stop], ['start', runway])
+    r.recover(); assert.equal(C.onStrip(r.plane), C.STRIPS[runway]); assert.notEqual(r.target.kind, 'start')
+  }
+})
+test('airport: the yellow lines are paved, clear of everything, and lead from anywhere to every terminal and runway', () => {
+  const posts = C.standing().filter(o => o.kind !== 'sock')
+  for (const [i, k] of C.LINES) { const [p, q] = [C.CORNERS[i], C.CORNERS[k]]; for (let t = 0; t <= 1; t += 0.02) { const at = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t }; assert(C.onTarmac(at) || C.onStrip(at), `${at.x},${at.z} is on the grass`); for (const o of posts) assert(far(o, at) > o.r + P.SPAN, `a ${o.kind} by ${at.x},${at.z}`) } }
+  for (let x = 530; x < 710; x += 12) for (let z = 386; z < 470; z += 12) for (let goal = 0; goal < C.CORNERS.length; goal++) if (C.onTarmac({ x, z })) {
+    const p = { x, z }; let n = 0
+    for (; n < 900 && far(p, C.CORNERS[goal]) > 1; n++) { const to = C.taxi(p, goal), d = far(p, to) || 1, step = Math.min(1, d); p.x += (to.x - p.x) / d * step; p.z += (to.z - p.z) / d * step }
+    assert(n < 400, `from ${x},${z} to corner ${goal}`)
+  }
 })
 test('parcels: a full stack can only be turned gently, and one parcel is easy', () => {
   const turn = (n, input) => { const r = carrying(up(shift()), n); run(r, 2, { ...input, steer: 0 }); run(r, 4, input); return r.lost }
@@ -103,7 +135,7 @@ test('airliner: it rocks whatever flies through its wake, and going low ducks it
   const [high, seen] = rock({}), [low] = rock({ descend: true }); assert(seen.includes('overhead') && seen.includes('wake')); assert(high > 0.4, high); assert(low < 0.2, low)
 })
 test('edge: past the end of the map it turns itself round', () => {
-  const r = up(shift(), { x: 620, z: 240, yaw: Math.PI / 2 }); run(r, 20); assert(kinds(r).includes('edge')); assert(r.plane.x < 690 && r.plane.x > 0)
+  const r = up(shift(), { x: C.WIDTH - 20, z: 240, yaw: Math.PI / 2 }); run(r, 20); assert(kinds(r).includes('edge')); assert(r.plane.x < C.WIDTH + 50 && r.plane.x > 0)
 })
 test('reset: only on the ground, to the end of the nearest strip, facing the wind', () => {
   const r = shift({ wind: 4, winds: [280] }), s = C.STRIPS[7]; r.plane.put({ ...ahead(s, 4, 26), yaw: 0 }); r.recover(); assert.equal(C.onStrip(r.plane), s); assert(Math.sin(r.plane.yaw) * r.wind.x + Math.cos(r.plane.yaw) * r.wind.z < 0)

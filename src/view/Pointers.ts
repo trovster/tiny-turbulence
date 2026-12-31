@@ -38,13 +38,13 @@ export class Pointers {
     shell.renderOrder = 18; cone.renderOrder = 19; this.marker.add(shell, cone)
     this.root.add(this.arrow, this.marker)
   }
-  /** round: how far out from the plane the arrow goes. close: no arrow within this distance. Returns where to write the distance, if there's an arrow. */
-  update(at: Point & { y: number }, to: Point | undefined, time: number, colour: Colour, { round = 8.5, close = 13, high = 4.6 } = {}) {
-    const dx = to ? to.x - at.x : 0, dz = to ? to.z - at.z : 0, d = Math.hypot(dx, dz) || 1, on = !!to && d > close, x = at.x + dx / d * round, z = at.z + dz / d * round
+  /** round: how far out from the plane the arrow goes. close: no arrow within this distance. via: where to go first, and how far it is that way. Returns where to write the distance, if there's an arrow. */
+  update(at: Point & { y: number }, to: Point | undefined, time: number, colour: Colour, { round = 8.5, close = 13, high = 4.6, via }: { round?: number; close?: number; high?: number; via?: Point & { metres: number } } = {}) {
+    const go = via ?? to, dx = go ? go.x - at.x : 0, dz = go ? go.z - at.z : 0, d = Math.hypot(dx, dz) || 1, far = via?.metres ?? d, on = !!to && far > close, x = at.x + dx / d * round, z = at.z + dz / d * round
     this.arrow.visible = on; this.marker.visible = !!to; this.tint.color.copy(new Color(colour))
     if (!to) return
     this.arrow.position.set(x, at.y, z); this.arrow.rotation.y = Math.atan2(dx, dz); this.arrow.scale.setScalar(1.35 + Math.sin(time * 6) * 0.07)
     this.marker.position.set(to.x, high + Math.abs(Math.sin(time * 4)) * 1.1, to.z); this.marker.rotation.y = time * 2; this.marker.scale.setScalar(1.35)
-    return on ? { x: x + dx / d * 3.4, z: z + dz / d * 3.4, side: dx / d, metres: Math.max(10, Math.round(d / 10) * 10) } : undefined
+    return on ? { x: x + dx / d * 3.4, z: z + dz / d * 3.4, side: dx / d, metres: Math.max(10, Math.round(far / 10) * 10) } : undefined
   }
 }

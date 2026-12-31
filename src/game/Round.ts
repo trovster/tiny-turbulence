@@ -1,7 +1,7 @@
-import { clearing, DEPTH, HEDGES, onStrip, standing, STRIPS, WIDTH } from './Country'
+import { AIRPORT, atAirport, BAY, clearing, CORNERS, DEPTH, HEDGES, onStrip, onTarmac, RUNWAYS, standing, STRIPS, taxi, TERMINALS, WIDTH } from './Country'
 import type { Post, Strip } from './Country'
 import { Airliner, CORE, Drone, Flock, inside, Tornado } from './Hazards'
-import { FAST, IDLE, NOSE, Plane, SPAN } from './Plane'
+import { FAST, IDLE, NOSE, Plane, SPAN, TAXI } from './Plane'
 import type { Drive } from './Plane'
 import { ahead, angle, bearing, beside, clamp, far, seen } from './Space'
 import type { Point, Pose } from './Space'
@@ -9,8 +9,8 @@ import type { Point, Pose } from './Space'
 export type ShiftId = 'morning' | 'crosswind' | 'night' | 'storm' | 'christmas'
 export interface ShiftDef {
   id: ShiftId; name: string
-  /** The strips to call at, as indexes into STRIPS. */
-  stops: number[]
+  /** The strips to call at, as indexes into STRIPS, and which of the airport's terminals has its parcel. */
+  stops: number[]; terminal?: number
   /** Where the wind blows to at each stage (degrees, 90 is east), and how hard (m/s). gusts: how lumpy it is, 0 to 1. */
   winds: number[]; wind: number; gusts: number
   birds: number; drones: number; tornados: number; airliner: boolean
@@ -18,20 +18,20 @@ export interface ShiftDef {
   par: number
 }
 export const SHIFTS: ShiftDef[] = [
-  { id: 'morning', name: 'Morning', stops: [8, 6, 5, 4, 3], winds: [90, 110, 285, 260, 75, 95], wind: 3.4, gusts: 0.15, birds: 1, drones: 0, tornados: 0, airliner: false, par: 215 },
-  { id: 'crosswind', name: 'Crosswind', stops: [7, 6, 8, 2, 1], winds: [30, 175, 340, 200, 10, 150], wind: 5.6, gusts: 0.3, birds: 2, drones: 2, tornados: 0, airliner: false, par: 240 },
-  { id: 'night', name: 'Night', stops: [1, 2, 3, 4, 8], winds: [265, 80, 300, 245, 70, 280], wind: 4.4, gusts: 0.3, birds: 0, drones: 3, tornados: 0, airliner: true, par: 190 },
-  { id: 'storm', name: 'Storm', stops: [7, 6, 5, 3, 2], winds: [70, 230, 320, 120, 250, 50], wind: 6.6, gusts: 0.75, birds: 1, drones: 0, tornados: 2, airliner: false, par: 300 },
-  { id: 'christmas', name: 'Christmas', stops: [1, 3, 4, 5, 7], winds: [285, 60, 110, 240, 300, 80], wind: 5, gusts: 0.45, birds: 2, drones: 3, tornados: 0, airliner: true, par: 210 },
+  { id: 'morning', name: 'Morning', stops: [8, 4, 5, 6, 7], terminal: 0, winds: [90, 110, 100, 260, 280, 95], wind: 3.4, gusts: 0.15, birds: 1, drones: 0, tornados: 0, airliner: false, par: 225 },
+  { id: 'crosswind', name: 'Crosswind', stops: [7, 6, 5, 4, 3], terminal: 1, winds: [30, 100, 20, 200, 130, 300], wind: 5.6, gusts: 0.3, birds: 2, drones: 2, tornados: 0, airliner: false, par: 240 },
+  { id: 'night', name: 'Night', stops: [1, 2, 3, 4, 7], terminal: 2, winds: [265, 80, 300, 245, 340, 10], wind: 4.4, gusts: 0.3, birds: 0, drones: 3, tornados: 0, airliner: true, par: 220 },
+  { id: 'storm', name: 'Storm', stops: [7, 6, 5, 3, 2], terminal: 1, winds: [70, 230, 60, 120, 250, 50], wind: 6.6, gusts: 0.75, birds: 1, drones: 0, tornados: 2, airliner: false, par: 265 },
+  { id: 'christmas', name: 'Christmas', stops: [1, 3, 4, 5, 7], terminal: 0, winds: [285, 60, 110, 90, 280, 80], wind: 5, gusts: 0.45, birds: 2, drones: 3, tornados: 0, airliner: true, par: 255 },
 ]
 export const CAPACITY = 5
 export const starsFor = (def: ShiftDef, time: number, socks: number) => [true, time <= def.par, socks === 0]
 
-export type Bill = 'tree' | 'hedge' | 'drone' | 'sock' | 'roof'
+export type Bill = 'tree' | 'hedge' | 'drone' | 'sock' | 'roof' | 'jet'
 /** What you pay for hitting, how much (£), and why. */
 export const BILLS: Record<Bill, { cost: number; why: string }> = {
   tree: { cost: 20, why: 'That tree was older than you' }, hedge: { cost: 50, why: 'That hedge won prizes' }, drone: { cost: 150, why: 'That drone was a birthday present' },
-  sock: { cost: 250, why: 'You didn’t mind the windsock' }, roof: { cost: 400, why: 'That roof was nearly paid for' },
+  sock: { cost: 250, why: 'You didn’t mind the windsock' }, roof: { cost: 400, why: 'That roof was nearly paid for' }, jet: { cost: 500, why: 'Tiny Air only has the two' },
 }
 const GRACE = 1.3 // seconds before anything else can be lost
 export const FALL = 1.7 // seconds that a parcel spends under its parachute
@@ -43,8 +43,8 @@ export const EARSHOT = 52
 /** from: the strip that it came from. look: its shape, 0 to 4. */
 export interface Parcel { from: number; look: number }
 export interface Loose extends Point { id: number; age: number; item: Parcel }
-export type TargetKind = 'strip' | 'office' | 'parcel' | 'drone'
-export type EventType = 'airborne' | 'touch' | 'load' | 'unload' | 'pickup' | 'knock' | 'bump' | 'bill' | 'scatter' | 'birds' | 'pinched' | 'dropped' | 'caught' | 'flung' | 'overhead' | 'wake' | 'wind' | 'edge' | 'around' | 'done'
+export type TargetKind = 'strip' | 'office' | 'parcel' | 'drone' | 'terminal' | 'start'
+export type EventType = 'airborne' | 'touch' | 'load' | 'unload' | 'pickup' | 'knock' | 'bump' | 'bill' | 'scatter' | 'birds' | 'pinched' | 'dropped' | 'caught' | 'flung' | 'overhead' | 'wake' | 'wind' | 'edge' | 'around' | 'ready' | 'wrong' | 'done'
 export interface RoundEvent { type: EventType; at: Point & { y: number }; power?: number; item?: Parcel; loose?: Loose; bill?: Bill; stop?: number }
 
 /** A stack of parcels. It chases the way that it's tipped, and goes past it. */
@@ -76,8 +76,10 @@ export class Round {
   /** Seconds left of being spun round by a tornado. */
   spun = 0
   lost = 0
-  readonly hits: Record<Bill, number> = { tree: 0, hedge: 0, drone: 0, sock: 0, roof: 0 }
+  readonly hits: Record<Bill, number> = { tree: 0, hedge: 0, drone: 0, sock: 0, roof: 0, jet: 0 }
   private spinner?: Tornado
+  /** Whether it had to go somewhere else to take off, a moment ago, and the terminal that has already been told it's the wrong one. */
+  private astray = false; private asked = -1
   private blows: number; private stage = 0
   private next = 0; private grace = 0; private wait = 0; private ids = 0; private warned = -99; private dizzy = 0; private felt = -99; private passing?: Strip
 
@@ -95,16 +97,45 @@ export class Round {
   private get limit() { return 0.75 - this.onboard * 0.066 }
   /** The drone that has one of ours. */
   get pinched() { return this.drones.find(d => d.carried) }
-  /** Where the arrow points: a parcel on the grass first, then one in the air, then the next strip. */
+  /** The terminal that has this shift's parcel. */
+  get terminal() { return TERMINALS[this.def.terminal ?? 0] }
+  /** The strip to land on or take off from at a stop: at the airport, whichever runway faces the wind best. */
+  private strip(stop: number) { return stop === AIRPORT ? this.runway : stop }
+  private get runway() { const { x, z } = this.steady, along = (i: number) => Math.abs(x * Math.sin(STRIPS[i].yaw) + z * Math.cos(STRIPS[i].yaw)); return RUNWAYS.reduce((a, b) => along(b) > along(a) ? b : a) }
+  /** Which strip it's on, or which runway to use from anywhere at the airport. */
+  get here() { const { plane } = this; return atAirport(plane) ? this.runway : STRIPS.indexOf(onStrip(plane)!) }
+  /** Whether there's a parcel to collect or drop off where it has landed. */
+  get calling() { const { here } = this, stop = RUNWAYS.includes(here) ? AIRPORT : here; return this.waiting.includes(stop) || stop === 0 && this.onboard === CAPACITY }
+  /** Where to go for a run up, once there's nothing left to do here: the start of the strip, unless it already has more than half of it to go. */
+  private get start(): Pose & { stop: number } | undefined {
+    const { plane, here } = this
+    if (!plane.grounded || this.busy || this.done || here < 0 || this.calling || plane.v > TAXI + 1) return
+    const s = STRIPS[here], yaw = this.into(s)
+    if (!this.astray && plane.v > 1 && Math.abs(angle(yaw - plane.yaw)) < 1) return // already on its way
+    return onStrip(plane) === s && seen({ ...s, yaw }, plane).ahead <= 0 ? undefined : { ...this.parked(s), stop: here }
+  }
+  /** Where the arrow points: room to take off first, then a parcel on the grass, then one in the air, then the next strip or terminal. */
   get target(): Point & { kind: TargetKind; stop?: number } {
-    const [p] = this.dropped, d = this.pinched
+    const [p] = this.dropped, d = this.pinched, start = this.start
+    if (start) return { x: start.x, z: start.z, kind: 'start', stop: start.stop }
+    if (this.plane.grounded && this.waiting.includes(AIRPORT) && atAirport(this.plane)) return { ...this.terminal.bay, kind: 'terminal', stop: this.runway }
     if (p) return { x: p.x, z: p.z, kind: 'parcel' }
     if (d) return { x: d.x, z: d.z, kind: 'drone' }
-    const { x, z } = STRIPS[this.next]
-    return { x, z, kind: this.next ? 'strip' : 'office', stop: this.next }
+    const stop = this.strip(this.next), { x, z } = STRIPS[stop]
+    return { x, z, kind: stop ? 'strip' : 'office', stop }
+  }
+  /** The way that the wind is blowing, once it has finished going round. */
+  private get steady(): Point { const { winds } = this.def, a = winds[Math.min(this.stage, winds.length - 1)] * Math.PI / 180; return { x: Math.sin(a), z: Math.cos(a) } }
+  /** At the airport, the next corner of the yellow lines on the way to a terminal or the start of a runway, and how far it is in all (m). */
+  get route() {
+    const { plane, target: { kind, stop } } = this
+    if (!atAirport(plane) || kind !== 'terminal' && kind !== 'start') return
+    if (kind === 'terminal') return taxi(plane, CORNERS.length - TERMINALS.length + TERMINALS.indexOf(this.terminal))
+    const s = STRIPS[stop!], line = { ...s, yaw: this.into(s) }, [a, b] = stop === RUNWAYS[0] ? [0, 1] : [2, 3]
+    return taxi(plane, seen(line, CORNERS[a]).ahead < seen(line, CORNERS[b]).ahead ? a : b)
   }
   /** Which way to land on a strip: the way that faces the wind. */
-  into(s: Strip) { const { x, z } = this.wind; return x * Math.sin(s.yaw) + z * Math.cos(s.yaw) <= 0 ? s.yaw : angle(s.yaw + Math.PI) }
+  into(s: Strip) { const { x, z } = this.steady; return x * Math.sin(s.yaw) + z * Math.cos(s.yaw) <= 0 ? s.yaw : angle(s.yaw + Math.PI) }
   /** At the end of a strip, facing the wind. */
   private parked(s: Strip): Pose { const yaw = this.into(s); return { ...ahead({ ...s, yaw }, 6 - s.length / 2), yaw } }
   private emit(type: EventType, more: Partial<RoundEvent> = {}) { const { x, y, z } = this.plane; this.events.push({ type, at: { x, y, z }, ...more }) }
@@ -138,18 +169,21 @@ export class Round {
     this.breeze(dt); this.traffic(dt, input)
     if (this.spun > 0) return this.spin(dt)
     plane.load = this.onboard
-    const strip = onStrip(plane), up = !plane.grounded, was = { x: plane.x, z: plane.z }
+    const strip = onStrip(plane), up = !plane.grounded, was = { x: plane.x, z: plane.z }, tarmac = onTarmac(plane) || !!strip && RUNWAYS.includes(STRIPS.indexOf(strip))
     if (up) input = this.homeward(this.guide(input))
-    plane.step(dt, input, this.air, !!strip)
+    plane.step(dt, input, this.air, !!strip, tarmac)
     if (up && plane.grounded) { this.emit('touch', { power: plane.thump }); this.tower.rate += (Math.sin(this.clock * 9) > 0 ? 1 : -1) * Math.max(0, plane.thump - 1.2) * 0.32 }
     if (!up && !plane.grounded) this.emit('airborne')
-    if (plane.grounded && strip && !input.steer && plane.v > 1.5) { const off = angle(strip.yaw - plane.yaw), e = Math.abs(off) < Math.PI / 2 ? off : angle(off + Math.PI); if (Math.abs(e) < 0.7) plane.yaw += e * dt * 2.6 } // straightens itself out
+    if (plane.grounded && (strip || tarmac) && !input.steer && plane.v > 1.5) { const turn = strip ? Math.PI : Math.PI / 2, off = (strip?.yaw ?? 0) - plane.yaw, e = off - Math.round(off / turn) * turn; if (Math.abs(e) < (strip ? 0.7 : 0.3)) plane.yaw += e * dt * 2.6 } // straightens itself out
     this.rough(dt)
     this.tower.step(dt, plane.roll * 0.6, 30 - this.onboard * 2.6, 3.4)
     if (this.done) return
     this.obstacles(was)
     if (this.onboard && Math.abs(this.tower.lean) > this.limit) this.knock()
     this.collect(); this.trade(dt); this.missed(strip)
+    const astray = !!this.start
+    if (this.astray && !astray && plane.grounded && plane.v <= TAXI + 1 && onStrip(plane)) this.emit('ready')
+    this.astray = astray
   }
   /** Coming down with the steering let go, it lines itself up with a dropped parcel or the middle of a strip. */
   private guide(input: Drive): Drive {
@@ -227,7 +261,7 @@ export class Round {
       if (o.kind === 'sock') { o.down = true; o.dx = Math.sin(plane.track); o.dz = Math.cos(plane.track); this.charge('sock', o, 3); plane.rollRate += Math.sign(at.left || 1) * -1.6; continue }
       if (plane.grounded) { this.stop(was, 2); return }
       if (this.grace > 0) continue
-      this.charge(o.kind === 'tree' ? 'tree' : 'roof', o); plane.vy = 9; plane.v = Math.max(12, plane.v * 0.7); this.jolt(2.2); this.grace = 0; this.knock(); this.grace = GRACE
+      this.charge(o.kind === 'tree' || o.kind === 'jet' ? o.kind : 'roof', o); plane.vy = 9; plane.v = Math.max(12, plane.v * 0.7); this.jolt(2.2); this.grace = 0; this.knock(); this.grace = GRACE
       return
     }
     if (!plane.grounded) return
@@ -266,9 +300,11 @@ export class Round {
       this.emit('pickup', { loose: b, item: b.item })
     }
   }
-  /** Stopped on a strip, its parcel goes on. Stopped at the sorting office with all of them, they come off. */
+  /** Stopped on a strip, or at the right terminal, its parcel goes on. Stopped at the sorting office with all of them, they come off. */
   private trade(dt: number) {
-    const { plane } = this, s = plane.grounded ? onStrip(plane) : undefined, stop = s ? STRIPS.indexOf(s) : -1
+    const { plane } = this, s = plane.grounded ? onStrip(plane) : undefined, bay = plane.grounded ? TERMINALS.findIndex(t => far(t.bay, plane) < BAY) : -1
+    const stop = bay >= 0 && TERMINALS[bay] === this.terminal ? AIRPORT : s && !RUNWAYS.includes(STRIPS.indexOf(s)) ? STRIPS.indexOf(s) : -1
+    if (bay >= 0 && stop < 0 && plane.v < 0.3 && this.asked !== bay && this.waiting.includes(AIRPORT)) { this.asked = bay; this.emit('wrong', { stop: bay }) } else if (bay < 0) this.asked = -1
     if (!this.busy) {
       const ready = plane.grounded && plane.v < 0.3 && (this.waiting.includes(stop) || stop === 0 && this.onboard === CAPACITY)
       if (ready) { this.busy = true; this.wait = 0.4 }
@@ -289,14 +325,15 @@ export class Round {
   /** Over the strip and off the far end: round again. */
   private missed(strip?: Strip) {
     const { plane } = this
-    if (strip && !plane.grounded && plane.y < 9 && strip === STRIPS[this.next] && !this.dropped.length && !this.pinched) this.passing = strip
-    else if (this.passing && !strip) { if (!plane.grounded && this.passing === STRIPS[this.next]) this.emit('around'); this.passing = undefined }
+    const next = STRIPS[this.strip(this.next)]
+    if (strip && !plane.grounded && plane.y < 9 && strip === next && !this.dropped.length && !this.pinched) this.passing = strip
+    else if (this.passing && !strip) { if (!plane.grounded && this.passing === next) this.emit('around'); this.passing = undefined }
     if (plane.grounded) this.passing = undefined
   }
   /** Whether the plane is on the ground, and so can be put back at the end of the nearest strip. */
   get stuck() { return this.plane.grounded && !this.busy && !this.done }
   recover() {
     if (!this.stuck) return
-    this.plane.put(this.parked(STRIPS.reduce((a, b) => far(b, this.plane) < far(a, this.plane) ? b : a))); this.tower.lean = this.tower.rate = 0
+    this.plane.put(this.parked(atAirport(this.plane) ? STRIPS[this.runway] : STRIPS.reduce((a, b) => far(b, this.plane) < far(a, this.plane) ? b : a))); this.tower.lean = this.tower.rate = 0
   }
 }
