@@ -14,7 +14,7 @@ export const STRIPS: Strip[] = [
   strip('Sorting office', 320, 396, 90, 96, 1, 0xdf3b30),
   strip('Much Flapping', 112, 372, 72, 84, 1, 0x4fb0c9),
   strip('Windy Bottom', 86, 214, 116, 80, -1, 0xe5772e),
-  strip('Little Drifting', 142, 78, 84, 84, -1, 0x9a6fd8),
+  strip('Little Drifting', 652, 88, 125, 84, -1, 0x9a6fd8),
   strip('Great Stalling', 330, 72, 104, 78, 1, 0xf0b43c),
   strip('Nether Climbing', 494, 94, 62, 80, 1, 0xe98a9a),
   strip('Hedge End', 556, 244, 122, 76, -1, 0x3f7fc1),
@@ -55,8 +55,8 @@ export function taxi(p: Point, goal: number): Point & { metres: number } {
   return { ...CORNERS[to], metres: cost(to) }
 }
 
-/** Market Rolling, the town in the top right: streets this far across and down from its middle, with terraces along them. */
-export const TOWN: Pose & { across: number[]; down: number[]; w: number; d: number } = { x: 672, z: 74, yaw: 0.07, across: [-63, -21, 21, 63], down: [-36, 0, 36], w: 79, d: 51 }
+/** Market Rolling, the town in the top left: streets this far across and down from its middle, with terraces along them. */
+export const TOWN: Pose & { across: number[]; down: number[]; w: number; d: number } = { x: 86, z: 62, yaw: 0.07, across: [-63, -21, 21, 63], down: [-36, 0, 36], w: 79, d: 51 }
 /** Half as wide as a street with its pavements (m). */
 export const STREET = 5.2
 export const inTown = (p: Point, room = 0) => { const at = seen(TOWN, p); return Math.abs(at.left) < TOWN.w + room && Math.abs(at.ahead) < TOWN.d + room }
@@ -85,7 +85,9 @@ export const RIVER_WIDE = 7
 export const ROADS = ([
   [[-240, 300], [30, 292], [120, 296], [222, 292], [300, 312], [400, 312], [470, 318], [620, 316], [880, 330]],
   [[300, 312], [288, 356], [272, 372]], [[400, 312], [416, 250], [424, 170], [420, 100], [434, 0], [430, -240]], [[424, 170], [500, 164], [620, 158], [880, 150]],
-  [[656, 158], [655, 140], [ahead(TOWN, 50, -21).x, ahead(TOWN, 50, -21).z]], [[ahead(TOWN, -50, 21).x, ahead(TOWN, -50, 21).z], [694, -20], [700, -240]], [[ahead(TOWN, 0, 78).x, ahead(TOWN, 0, 78).z], [800, 66], [900, 60]], [[596, 317], [596, 328], [596, 339]],
+  // The ways out of the town, and the road past the airport's terminals: off the lane, round and back on to it.
+  [[68, 138], [69, 126], [ahead(TOWN, 50, -21).x, ahead(TOWN, 50, -21).z]], [[ahead(TOWN, -50, 21).x, ahead(TOWN, -50, 21).z], [108, -20], [114, -240]], [[ahead(TOWN, 0, 78).x, ahead(TOWN, 0, 78).z], [196, 46], [236, 32], [300, 26], [380, 28], [426, 36]],
+  [[532, 317.3], [533, 336], [546, 349], [566, 350], [630, 350], [650, 349], [663, 336], [664, 316.8]],
   [[222, 144], [150, 140], [60, 138], [-240, 150]], [[424, 170], [330, 150], [222, 144]], [[120, 296], [150, 220], [150, 140]], [[470, 318], [466, 420], [474, 720]], [[120, 296], [38, 336], [26, 430], [36, 720]],
 ] as [number, number][][]).map(curve)
 
@@ -100,7 +102,7 @@ const clearOfStrips = (p: Point, room: number) => STRIPS.every(s => { const at =
 const clearOfLanes = (p: Point, room: number) => nearLine(p, RIVER) > RIVER_WIDE + room && ROADS.every(r => nearLine(p, r) > 2.4 + room)
 const roomy = (posts: Post[], p: Point, room: number) => posts.every(o => far(o, p) > o.r + room)
 
-const VILLAGES: [x: number, z: number, spread: number, houses: number][] = [[60, 298, 40, 7], [150, 150, 34, 7], [300, 322, 34, 6], [424, 172, 36, 9], [600, 178, 30, 6], [468, 330, 32, 7], [44, 120, 30, 4], [410, 22, 30, 4], [690, 200, 34, 6], [250, 130, 24, 4], [70, 440, 34, 5], [440, 440, 34, 5]]
+const VILLAGES: [x: number, z: number, spread: number, houses: number][] = [[60, 298, 40, 7], [150, 150, 34, 7], [300, 322, 34, 6], [424, 172, 36, 9], [600, 178, 30, 6], [468, 330, 32, 7], [716, 108, 30, 4], [410, 22, 30, 4], [690, 200, 34, 6], [250, 130, 24, 4], [70, 440, 34, 5], [440, 440, 34, 5]]
 const FIXED: Post[] = [
   { kind: 'church', x: 398, z: 330, r: 5, h: 13, look: 0, yaw: 0, big: 1 }, { kind: 'mill', x: 286, z: 262, r: 3.6, h: 13, look: 0, yaw: 0.5, big: 1 }, { kind: 'mill', x: 640, z: 262, r: 3.6, h: 13, look: 1, yaw: -0.4, big: 1 },
   { kind: 'barn', x: 8, z: 352, r: 5.6, h: 8, look: 0, yaw: 0.3, big: 1 }, { kind: 'barn', x: 440, z: 262, r: 5.6, h: 8, look: 1, yaw: -0.2, big: 1 }, { kind: 'barn', x: 208, z: 24, r: 5.6, h: 8, look: 2, yaw: 0.9, big: 1 }, { kind: 'barn', x: 684, z: 276, r: 5.6, h: 8, look: 3, yaw: 1.3, big: 1 },

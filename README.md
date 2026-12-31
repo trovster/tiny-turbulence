@@ -14,7 +14,7 @@ Follow the arrow: it says which strip is next and how far it is. The windsock sa
 
 The plane needs a run-up. Once a parcel is on, the arrow points to the start of the strip if there isn't room to take off: taxi back there, turn round to face the wind, and go.
 
-Upper Draught Airport, in the bottom right of the map, has two runways and three terminals. Land on the one that the arrow points to, then follow the yellow lines to the terminal that has your parcel, and back out to a runway. The big plane on its stand costs £500 to scratch. Market Rolling, the town in the top right, has nowhere to land.
+Upper Draught Airport, in the bottom right of the map, has two runways and three terminals. Land on the one that the arrow points to, then follow the yellow lines to the terminal that has your parcel, and back out to a runway. The big plane on its stand costs £500 to scratch. Market Rolling, the town in the top left, has nowhere to land.
 
 Every parcel makes the plane sway more. Bank too hard and the top one goes overboard, so slow down before you turn. It has a parachute: swoop down and snatch it back.
 

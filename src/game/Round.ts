@@ -18,11 +18,11 @@ export interface ShiftDef {
   par: number
 }
 export const SHIFTS: ShiftDef[] = [
-  { id: 'morning', name: 'Morning', stops: [8, 4, 5, 6, 7], terminal: 0, winds: [90, 110, 100, 260, 280, 95], wind: 3.4, gusts: 0.15, birds: 1, drones: 0, tornados: 0, airliner: false, par: 225 },
-  { id: 'crosswind', name: 'Crosswind', stops: [7, 6, 5, 4, 3], terminal: 1, winds: [30, 100, 20, 200, 130, 300], wind: 5.6, gusts: 0.3, birds: 2, drones: 2, tornados: 0, airliner: false, par: 240 },
-  { id: 'night', name: 'Night', stops: [1, 2, 3, 4, 7], terminal: 2, winds: [265, 80, 300, 245, 340, 10], wind: 4.4, gusts: 0.3, birds: 0, drones: 3, tornados: 0, airliner: true, par: 220 },
-  { id: 'storm', name: 'Storm', stops: [7, 6, 5, 3, 2], terminal: 1, winds: [70, 230, 60, 120, 250, 50], wind: 6.6, gusts: 0.75, birds: 1, drones: 0, tornados: 2, airliner: false, par: 265 },
-  { id: 'christmas', name: 'Christmas', stops: [1, 3, 4, 5, 7], terminal: 0, winds: [285, 60, 110, 90, 280, 80], wind: 5, gusts: 0.45, birds: 2, drones: 3, tornados: 0, airliner: true, par: 255 },
+  { id: 'morning', name: 'Morning', stops: [1, 2, 4, 5, 7], terminal: 0, winds: [265, 300, 280, 240, 280, 95], wind: 3.4, gusts: 0.15, birds: 1, drones: 0, tornados: 0, airliner: false, par: 225 },
+  { id: 'crosswind', name: 'Crosswind', stops: [7, 6, 3, 5, 4], terminal: 1, winds: [30, 300, 130, 250, 280, 300], wind: 5.6, gusts: 0.3, birds: 2, drones: 2, tornados: 0, airliner: false, par: 250 },
+  { id: 'night', name: 'Night', stops: [8, 4, 5, 6, 7], terminal: 2, winds: [265, 110, 100, 260, 10, 190], wind: 4.4, gusts: 0.3, birds: 0, drones: 3, tornados: 0, airliner: true, par: 235 },
+  { id: 'storm', name: 'Storm', stops: [7, 3, 8, 2, 1], terminal: 1, winds: [70, 300, 240, 300, 80, 50], wind: 6.6, gusts: 0.75, birds: 1, drones: 0, tornados: 2, airliner: false, par: 270 },
+  { id: 'christmas', name: 'Christmas', stops: [2, 4, 5, 3, 7], terminal: 0, winds: [300, 100, 240, 300, 260, 80], wind: 5, gusts: 0.45, birds: 2, drones: 3, tornados: 0, airliner: true, par: 240 },
 ]
 export const CAPACITY = 5
 export const starsFor = (def: ShiftDef, time: number, socks: number) => [true, time <= def.par, socks === 0]

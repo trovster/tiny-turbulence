@@ -31,7 +31,7 @@ export function terrace(kit: Kit, { x, z, yaw, look }: Post) {
   else if (what < 0.6) b.box(0x8f6a48, 1.5, 1.5, 1.4, { x: -u * 1.2, z: -f - 4.4 }).box(0x5f4a3a, 1.7, 0.14, 1.6, { x: -u * 1.2, y: 1.5, z: -f - 4.4 })
   else if (what < 0.75) for (let i = 0; i < 4; i++) b.box([CREAM, RED, 0x4fb0c9, YELLOW][i], 0.5, 0.6, 0.05, { x: -1.4 + i * 0.9, y: 1.1, z: -f - 3 }) // washing
 }
-function car(kit: Kit, p: Point, ry: number, i: number) {
+export function car(kit: Kit, p: Point, ry: number, i: number) {
   const b = kit.clean.put(p, ry), c = CARS[i % CARS.length]
   b.taper(c, 1.9, 0.75, 4, 1.8, 3.8, { y: 0.3 }).taper(c, 1.4, 0.12, 1.5, 1.25, 1.2, { y: 1.58, z: -0.2 }).taper(GLASS, 1.65, 0.55, 2.4, 1.35, 1.5, { y: 1.05, z: -0.2 })
   for (const s of [-1, 1]) for (const v of [-1.25, 1.3]) b.box(DARK, 0.3, 0.66, 0.66, { x: s * 0.85, z: v })

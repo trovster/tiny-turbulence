@@ -6,6 +6,7 @@ import { airliner } from './Fleet'
 import { CREAM, DARK, GLASS, STEEL, WHITE, YELLOW } from './Scenery'
 import type { Kit } from './Scenery'
 import { shade } from './Shapes'
+import { car } from './Town'
 import type { Colour, Grid } from './Shapes'
 
 /** Lettering for World.ts to paint: text, colour, width (m), where it goes, which way it's turned and how high it is. */
@@ -51,7 +52,7 @@ export function airport(kit: Kit, land: Grid) {
     const { bay: { x, z } } = t, b = kit.clean.at(x, z)
     for (const s of [-1, 1]) { b.quad(t.colour, 13, 0.6, 0, s * 6.2, 0.08); for (const e of [-1, 1]) b.quad(t.colour, 0.6, 3.4, s * 6.2, e * 4.6, 0.08) }
   }
-  road(land)
+  forecourts(kit, land)
   long(kit, labels, TERMINALS[0], 'vaults'); long(kit, labels, TERMINALS[1], 'tents'); satellite(kit, labels, TERMINALS[2])
   tower(kit, TOWER)
   HANGARS.forEach((h, i) => hangar(kit, h, [0xee8a2c, 0x2f9e6e][i]))
@@ -66,11 +67,14 @@ export function airport(kit: Kit, land: Grid) {
   return { labels, lamps }
 }
 
-/** A loop past the terminals' back doors, and somewhere to park. */
-function road(land: Grid) {
-  const y = 0.05, tar = 0x77777c
-  for (const [a, b, c, d] of [[534, 346, 662, 354], [593.4, 336, 598.6, 347]]) land.at((a + c) / 2, (b + d) / 2).quad(0xb9a883, c - a + 1.4, d - b + 1.4, 0, 0, y - 0.012).quad(tar, c - a, d - b, 0, 0, y)
-  for (let x = 540; x < 660; x += 8) land.at(x, 350).quad(PAINT, 3.6, 0.24, 0, 0, y + 0.012)
+/** Paving and parked cars between the first two terminals and the road past them. */
+function forecourts(kit: Kit, land: Grid) {
+  for (const { x, z, d } of TERMINALS.slice(0, 2)) {
+    const from = 351.5, deep = z - d - from
+    land.at(x, from + deep / 2).quad(0xb8ad9d, 38, deep, 0, 0, 0.05)
+    for (let i = 0; i <= 8; i++) land.at(x - 14 + i * 3.5, from + 5.6).quad(PAINT, 0.2, 5, 0, 0, 0.06)
+    for (const i of [0, 1, 3, 4, 6]) car(kit, { x: x - 12.25 + i * 3.5, z: from + 5.6 }, i % 2 * Math.PI, i + x)
+  }
 }
 /** Tall windows between white columns, along a wall that faces north or south. */
 function windows(kit: Kit, t: Point, z: number, w: number, y: number, h: number) {

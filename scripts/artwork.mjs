@@ -34,7 +34,7 @@ draw('brand/lettering.webp', 1500, 1100, LETTERING, '-trim', '+repage', '-resize
 const SCENE = `(async () => {
   const g = game; g.start(0)
   const s = g.round, bot = g.bot = new Bot(s)
-  while (!(s.onboard === 5 && s.plane.y > 7)) s.step(1 / 120, bot.input())
+  while (!(s.onboard === 5 && s.plane.y > 4.5)) s.step(1 / 120, bot.input())
   s.events = []; g.shown = s.onboard; g.view.framing = { ...g.view.framing, low: 84, high: 84, lead: 0 }
   g.mode = 'title'; g.ui.title(); g.show(0); g.look(0, true)
   document.head.insertAdjacentHTML('beforeend', '<style>.levels, .keys, .tools, .hud, .touch-controls, .toast { display: none !important }</style>')
