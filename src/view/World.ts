@@ -2,13 +2,15 @@ import { Color, Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMat
 import type { MeshLambertMaterial as Lambert } from 'three'
 import { COLS, corner, HEDGES, hutOf, JET_STAND, NAMES, outside, RIVER, RIVER_WIDE, ROADS, ROWS, RUNWAYS, STRIPS, WIDE } from '../game/Country'
 import type { Post } from '../game/Country'
-import { ahead, far, nearLine, noise } from '../game/Space'
+import { ahead, far, nearLine, noise, seeded } from '../game/Space'
 import type { Point } from '../game/Space'
 import { airport } from './Airport'
 import type { Lamp } from './Airport'
 import { Clouds, dispose, pool, Weather, words } from './Effects'
 import { TITLE } from './Fleet'
 import type { Mood } from './Light'
+import { river as stream } from './River'
+import type { Glints } from './River'
 import { barn, church, CREAM, field, hedge, house, Kit, mill, office, pole, RED, ribbon, sails, sheep, sock, stacks, stop, tree, WHITE, YELLOW } from './Scenery'
 import { Batch, flat, Grid, shade, snow, snowy } from './Shapes'
 import { terrace, town } from './Town'
@@ -44,6 +46,7 @@ export class World {
   private kit = new Kit()
   private paint = flat()
   private water = new MeshLambertMaterial({ vertexColors: true })
+  private glints: Glints
   private socks: Sock[]
   private sails: Group[] = []
   private lamps: InstancedMesh
@@ -61,8 +64,8 @@ export class World {
       if (pick > 0.6) { const b = kit.solid.at(mid.x, mid.z); for (let i = 0; i < 7; i++) { const x = mid.x + Math.sin(i * 2.4 + c) * (4 + i * 1.7), z = mid.z + Math.cos(i * 2.4 + r) * (3 + i * 1.5); if (roomy({ x, z })) sheep(b, x, z, i * 1.9 + c) } }
       else if (pick < 0.2) for (let i = 0; i < 6; i++) { const x = mid.x + (i % 3 - 1) * 11, z = mid.z + (Math.floor(i / 3) - 0.5) * 13; if (roomy({ x, z })) kit.solid.put({ x, z }, i + c).cylinder(0xe0bb5c, 1.1, 1.8, { x: -0.9, y: 1.1, rz: -Math.PI / 2 }, 12).cylinder(0xc99f45, 0.6, 1.84, { x: -0.92, y: 1.1, rz: -Math.PI / 2 }, 9) }
     }
-    ribbon(over, 0x7a9a4a, RIVER, RIVER_WIDE + 1.6, 0.03); ribbon(river, 0x4f9fc0, RIVER, RIVER_WIDE, 0.05); ribbon(river, 0x66b4cf, RIVER, RIVER_WIDE * 0.5, 0.06)
-    for (const l of ROADS) { ribbon(over, 0xb9a883, l, 2.6, 0.07); ribbon(over, 0x8d8a86, l, 2, 0.08) }
+    this.glints = stream(RIVER, RIVER_WIDE, { bank: over, water: river, stones: kit.solid, room: p => outside(p, 2) && ROADS.every(l => nearLine(p, l) > 4), rand: seeded(82) })
+    for (const l of ROADS) { ribbon(over, 0xb9a883, l, 2.6, 0.09); ribbon(over, 0x8d8a86, l, 2, 0.1) }
     for (const l of ROADS) l.forEach((p, i) => { // a bridge wherever a lane meets the river
       const q = l[i + 1]
       if (!q) return
@@ -94,7 +97,7 @@ export class World {
     this.socks = posts.filter(o => o.kind === 'sock').map(o => new Sock(o, this.paint))
     this.lamps = new InstancedMesh(new PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool(0xffffff), spots.length); this.lamps.frustumCulled = false; this.lamps.renderOrder = 4
     spots.forEach((p, i) => { this.lamps.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, 0.2, p.z), new Quaternion(), new Vector3(p.big, 1, p.big))); this.lamps.setColorAt(i, new Color(p.colour)) })
-    this.root.add(...land.meshes(snowy(), false), over.mesh(snowy(), false), river.mesh(this.water, false), kit.root(), ...this.socks.map(s => s.root), ...this.sails, this.yard, this.festive, this.lamps, this.clouds.mesh, this.breeze.mesh, this.rain.mesh, this.flakes.mesh)
+    this.root.add(...land.meshes(snowy(), false), over.mesh(snowy(), false), river.mesh(this.water, false), this.glints.mesh, kit.root(), ...this.socks.map(s => s.root), ...this.sails, this.yard, this.festive, this.lamps, this.clouds.mesh, this.breeze.mesh, this.rain.mesh, this.flakes.mesh)
     const top = ahead(JET_STAND, TITLE.z)
     void document.fonts.load('italic 900 100px Barlow').then(() => {
       this.names = NAMES.map(n => words(n.name.toUpperCase(), '#ffffff', n.long, n.x, n.z, { ry: n.yaw - Math.PI / 2, opacity: 0.85 })); this.label()
@@ -113,7 +116,7 @@ export class World {
   update(dt: number, time: number, wind: Point, focus: Point, reach: number, at: Point, low: number) {
     for (const s of this.socks) s.update(dt, time, wind)
     for (const g of this.sails) g.rotation.z += dt * (0.4 + Math.hypot(wind.x, wind.z) * 0.22)
-    this.breeze.update(dt, wind, focus, reach); this.clouds.update(dt, wind, at, low)
+    this.glints.update(time, focus, reach); this.breeze.update(dt, wind, focus, reach); this.clouds.update(dt, wind, at, low)
     for (const w of [this.rain, this.flakes]) if (w.mesh.visible) w.update(dt, wind, focus, reach)
   }
   dispose() { this.root.removeFromParent(); dispose(this.root) }
