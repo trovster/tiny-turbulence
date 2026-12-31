@@ -26,6 +26,10 @@ export const onStrip = (p: Point) => STRIPS.find(s => { const at = seen(s, p); r
 /** The windsock stands beside the strip, and the postal van waits on the other side. */
 export const sockOf = (s: Strip): Point => ahead(s, s.length * 0.16, s.side * 12.4)
 export const hutOf = (s: Strip): Pose => ({ ...ahead(s, -4, s.side * -17), yaw: s.yaw + (s.side > 0 ? Math.PI / 2 : -Math.PI / 2) })
+/** Every strip's name, painted on the ground beside it, and how long it is (m). */
+export const NAMES = STRIPS.map(s => ({ ...ahead(s, 0, s.side * 23.5), yaw: s.yaw, name: s.name, long: Math.min(44, s.name.length * 3.1) }))
+/** Whether something this wide and this high would cover a name. The camera looks from the south, so it hides as much of the ground behind it as it's high. */
+const hides = (p: Point, r: number, h: number) => NAMES.some(n => { for (let d = 0; d <= h; d += 0.5) { const at = seen(n, { x: p.x, z: p.z - d }); if (Math.abs(at.ahead) < n.long / 2 + 1 + r && Math.abs(at.left) < 3.7 + r) return true } return false })
 
 /** Rounds off the corners of a line (Catmull-Rom). */
 const curve = (line: [number, number][]): Point[] => line.flatMap((q, i) => {
@@ -79,7 +83,8 @@ function build() {
   for (const h of [...hedges]) if (rand() < 0.13) tree({ x: (h.a.x + h.b.x) / 2, z: (h.a.z + h.b.z) / 2 })
   for (let i = 0; i < 4200; i++) { const p = { x: rand() * (WIDTH + 320) - 160, z: rand() * (DEPTH + 320) - 160 }; if (noise(p.x / 38 + 5, p.z / 38 + 2) > 0.7) tree(p) }
   for (const s of STRIPS) for (const end of [-1, 1]) for (let i = -2; i < 2; i++) hedges.push({ a: ahead(s, end * (s.length / 2 + OVERRUN), i * 5.5), b: ahead(s, end * (s.length / 2 + OVERRUN), (i + 1) * 5.5) })
-  return { posts, hedges }
+  // Last, so that the rest of the map stays where it is.
+  return { posts: posts.filter(o => !hides(o, o.r, o.h)), hedges: hedges.filter(({ a, b }) => ![0, 0.25, 0.5, 0.75, 1].some(t => hides({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }, 1, 1.8))) }
 }
 const built = build()
 export const HEDGES = built.hedges

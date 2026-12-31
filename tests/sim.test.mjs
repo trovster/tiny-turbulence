@@ -26,6 +26,17 @@ test('map: strips keep clear of each other, the lanes, the river and everything 
   assert.equal(posts.filter(p => p.kind === 'sock').length, C.STRIPS.length)
   for (const def of R.SHIFTS) { assert.equal(new Set(def.stops).size, R.CAPACITY); assert(!def.stops.includes(0)) }
 })
+test('map: nothing lies on a place name, or hides it from the camera, which looks from the south', () => {
+  const posts = C.standing()
+  assert.equal(C.NAMES.length, C.STRIPS.length)
+  for (const n of C.NAMES) for (let d = -n.long / 2; d <= n.long / 2; d++) for (const left of [-2.5, 0, 2.5]) {
+    const p = ahead(n, d, left)
+    for (const o of posts) assert(Math.abs(o.x - p.x) > o.r || o.z < p.z - o.r || o.z > p.z + o.h, `a ${o.kind} covers ${n.name}`)
+    for (const { a, b } of C.HEDGES) for (const south of [0, 0.9, 1.8]) assert(S.beside({ x: p.x, z: p.z + south }, a, b) > 1, `a hedge covers ${n.name}`)
+    for (const l of C.ROADS) assert(S.nearLine(p, l) > 3, `a lane crosses ${n.name}`)
+    assert(S.nearLine(p, C.RIVER) > C.RIVER_WIDE + 2, `${n.name} is in the river`); assert(!C.onStrip(p), `${n.name} is on a strip`)
+  }
+})
 test('plane: it needs a run up, climbs by itself, and never stops in the air', () => {
   const r = shift(); r.time = 0
   run(r, 1); assert(r.plane.grounded); assert.equal(r.time, 0, 'the clock waits for you')

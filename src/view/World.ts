@@ -1,6 +1,6 @@
 import { Group, InstancedMesh, Matrix4, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three'
 import type { MeshLambertMaterial as Lambert } from 'three'
-import { COLS, corner, HEDGES, hutOf, RIVER, RIVER_WIDE, ROADS, ROWS, STRIPS, WIDE } from '../game/Country'
+import { COLS, corner, HEDGES, hutOf, NAMES, RIVER, RIVER_WIDE, ROADS, ROWS, STRIPS, WIDE } from '../game/Country'
 import type { Post } from '../game/Country'
 import { ahead, far, nearLine, noise } from '../game/Space'
 import type { Point } from '../game/Space'
@@ -89,7 +89,7 @@ export class World {
     this.lamps = new InstancedMesh(new PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool(0xffc061), spots.length); this.lamps.frustumCulled = false; this.lamps.renderOrder = 4
     spots.forEach((p, i) => this.lamps.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, 0.2, p.z), new Quaternion(), new Vector3(1, 1, 1))))
     this.root.add(...land.meshes(snowy(), false), over.mesh(snowy(), false), river.mesh(this.water, false), kit.root(), ...this.socks.map(s => s.root), ...this.sails, this.lamps, this.clouds.mesh, this.breeze.mesh, ...(kind === 'wind' ? [] : [this.weather.mesh]))
-    void document.fonts.load('italic 900 100px Barlow').then(() => this.root.add(...STRIPS.map(s => { const p = ahead(s, 0, s.side * 23.5); return words(s.name.toUpperCase(), christmas ? '#3a4a86' : '#ffffff', Math.min(44, s.name.length * 3.1), p.x, p.z, { ry: s.yaw - Math.PI / 2, opacity: 0.85 }) })))
+    void document.fonts.load('italic 900 100px Barlow').then(() => this.root.add(...NAMES.map(n => words(n.name.toUpperCase(), christmas ? '#3a4a86' : '#ffffff', n.long, n.x, n.z, { ry: n.yaw - Math.PI / 2, opacity: 0.85 }))))
   }
   private fir(p: Point) {
     const b = this.kit.clean.put(p)
