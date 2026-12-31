@@ -6,7 +6,7 @@ import { ahead, far, nearLine, noise } from '../game/Space'
 import type { Point } from '../game/Space'
 import { Clouds, dispose, pool, Weather, words } from './Effects'
 import type { Mood } from './Light'
-import { barn, church, CREAM, field, hedge, house, Kit, mill, office, pole, RED, ribbon, sails, sheep, sock, stop, tree, WHITE, YELLOW } from './Scenery'
+import { barn, church, CREAM, field, hedge, house, Kit, mill, office, pole, RED, ribbon, sails, sheep, sock, stacks, stop, tree, WHITE, YELLOW } from './Scenery'
 import { Batch, flat, Grid, shade, snow, snowy } from './Shapes'
 
 /** A windsock, which streams out in the wind until somebody flies into it. */
@@ -35,8 +35,7 @@ class Sock {
 /** The county: fields, villages, nine strips and the sky over them. */
 export class World {
   readonly root = new Group()
-  readonly weather: Weather
-  private breeze = new Weather('wind')
+  private breeze = new Weather('wind'); private rain = new Weather('rain'); private flakes = new Weather('snow')
   private clouds = new Clouds()
   private kit = new Kit()
   private paint = flat()
@@ -44,10 +43,12 @@ export class World {
   private socks: Sock[]
   private sails: Group[] = []
   private lamps: InstancedMesh
-  private christmas: boolean
-  constructor(posts: Post[], christmas: boolean, kind: 'wind' | 'rain' | 'snow') {
+  /** The yard at the sorting office: cardboard for most of the year, and then presents and a tree. */
+  private yard = new Group(); private festive = new Group()
+  private names: ReturnType<typeof words>[] = []
+  private christmas = false
+  constructor(posts: Post[]) {
     const { kit } = this, land = new Grid(), over = new Batch(), river = new Batch()
-    this.christmas = christmas; this.weather = new Weather(kind)
     // Fields, the river and the lanes.
     for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS - 1; c++) {
       const at = [corner(c, r), corner(c + 1, r), corner(c + 1, r + 1), corner(c, r + 1)], pick = noise(c * 7.3 + 0.5, r * 9.1 + 0.5), mid = { x: (at[0].x + at[2].x) / 2, z: (at[0].z + at[2].z) / 2 }
@@ -77,7 +78,7 @@ export class World {
       }
       for (let k = 0; k < 3; k++) c.quad(0xfffdf2, 0.5, 5, 0, (k - 1) * 14, 0.1)
       const h = hutOf(s)
-      if (i) stop(kit, h, s); else office(kit, h, STRIPS.map(t => t.colour))
+      if (i) stop(kit, h, s); else { office(kit, h); const colours = STRIPS.map(t => t.colour); this.yard.add(stacks(h, colours, false).mesh(this.paint)); this.festive.add(stacks(h, colours, true).mesh(this.paint), fir(ahead(s, 30, -21)).mesh(this.paint)) }
       for (const e of [-1, 1]) { const f = ahead(s, e * (half - 1), s.side * -11.5); kit.clean.put(f, s.yaw).cylinder(WHITE, 0.09, 3.2, {}, 6).box(s.colour, 0.08, 1, 1.7, { y: 2.2, z: 0.85 }) }
       const k = posts.find(p => p.kind === 'sock' && p.look === i)!; land.put(k).disc(0xfffdf2, 2.6, 0, 0, 0.05, 20).disc(0x9cc05c, 1.9, 0, 0, 0.06, 20)
     }
@@ -85,21 +86,16 @@ export class World {
     for (const o of posts) ({ tree, house, church, barn, mill } as Partial<Record<Post['kind'], (kit: Kit, o: Post) => void>>)[o.kind]?.(kit, o)
     for (const o of posts) if (o.kind === 'mill') { const g = new Group(); g.position.set(...at3(ahead(o, 2.9), 10.2)); g.rotation.order = 'YXZ'; g.rotation.y = o.yaw; g.add(sails().mesh(this.paint)); this.sails.push(g) }
     this.socks = posts.filter(o => o.kind === 'sock').map(o => new Sock(o, this.paint))
-    if (christmas) this.fir(ahead(STRIPS[0], 30, -21))
     this.lamps = new InstancedMesh(new PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool(0xffc061), spots.length); this.lamps.frustumCulled = false; this.lamps.renderOrder = 4
     spots.forEach((p, i) => this.lamps.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, 0.2, p.z), new Quaternion(), new Vector3(1, 1, 1))))
-    this.root.add(...land.meshes(snowy(), false), over.mesh(snowy(), false), river.mesh(this.water, false), kit.root(), ...this.socks.map(s => s.root), ...this.sails, this.lamps, this.clouds.mesh, this.breeze.mesh, ...(kind === 'wind' ? [] : [this.weather.mesh]))
-    void document.fonts.load('italic 900 100px Barlow').then(() => this.root.add(...NAMES.map(n => words(n.name.toUpperCase(), christmas ? '#3a4a86' : '#ffffff', n.long, n.x, n.z, { ry: n.yaw - Math.PI / 2, opacity: 0.85 }))))
+    this.root.add(...land.meshes(snowy(), false), over.mesh(snowy(), false), river.mesh(this.water, false), kit.root(), ...this.socks.map(s => s.root), ...this.sails, this.yard, this.festive, this.lamps, this.clouds.mesh, this.breeze.mesh, this.rain.mesh, this.flakes.mesh)
+    void document.fonts.load('italic 900 100px Barlow').then(() => { this.names = NAMES.map(n => words(n.name.toUpperCase(), '#ffffff', n.long, n.x, n.z, { ry: n.yaw - Math.PI / 2, opacity: 0.85 })); this.root.add(...this.names); this.label() })
   }
-  private fir(p: Point) {
-    const b = this.kit.clean.put(p)
-    b.cylinder(0x6b4a32, 0.5, 2).box(RED, 2, 1, 2)
-    for (let i = 0; i < 5; i++) b.cone(shade(0x2f7d4a, 0.85 + i * 0.09), 3.6 - i * 0.62, 3, { y: 1.4 + i * 1.7, ry: i }, 9)
-    for (let i = 0; i < 38; i++) { const t = i / 38, r = 3.3 * (1 - t) + 0.25, a = i * 2.4; b.blob([RED, YELLOW, 0x4fb0c9, CREAM][i % 4], 0.26, { x: Math.cos(a) * r, y: 2 + t * 8, z: Math.sin(a) * r }, 0) }
-    b.blob(YELLOW, 0.6, { y: 11.4 }, 0)
-  }
-  mood(m: Mood) {
-    snow.value = this.christmas ? 1 : 0
+  /** White on the grass, and blue on the snow. */
+  private label() { for (const n of this.names) (n.material as MeshBasicMaterial).color.set(this.christmas ? 0x3a4a86 : 0xffffff) }
+  mood(m: Mood, christmas: boolean, storm: boolean) {
+    this.rain.mesh.visible = storm; this.flakes.mesh.visible = christmas
+    this.christmas = christmas; snow.value = christmas ? 1 : 0; this.yard.visible = !christmas; this.festive.visible = christmas; this.label()
     this.kit.mood(m.leaves, m.glow); this.clouds.mood(m.cloud); this.lamps.visible = m.glow > 0.2; (this.lamps.material as MeshBasicMaterial).opacity = m.glow
     this.paint.color.setRGB(1 + m.glow * 1.3, 1 + m.glow, 1 + m.glow * 0.6); this.paint.emissive.setScalar(m.glow * 0.12)
   }
@@ -108,8 +104,17 @@ export class World {
     for (const s of this.socks) s.update(dt, time, wind)
     for (const g of this.sails) g.rotation.z += dt * (0.4 + Math.hypot(wind.x, wind.z) * 0.22)
     this.breeze.update(dt, wind, focus, reach); this.clouds.update(dt, wind, at, low)
-    if (this.weather.mesh.parent) this.weather.update(dt, wind, focus, reach)
+    for (const w of [this.rain, this.flakes]) if (w.mesh.visible) w.update(dt, wind, focus, reach)
   }
   dispose() { this.root.removeFromParent(); dispose(this.root) }
+}
+/** The county Christmas tree. */
+function fir(p: Point) {
+  const b = new Batch(); b.offset = { x: p.x, z: p.z }
+  b.cylinder(0x6b4a32, 0.5, 2).box(RED, 2, 1, 2)
+  for (let i = 0; i < 5; i++) b.cone(shade(0x2f7d4a, 0.85 + i * 0.09), 3.6 - i * 0.62, 3, { y: 1.4 + i * 1.7, ry: i }, 9)
+  for (let i = 0; i < 38; i++) { const t = i / 38, r = 3.3 * (1 - t) + 0.25, a = i * 2.4; b.blob([RED, YELLOW, 0x4fb0c9, CREAM][i % 4], 0.26, { x: Math.cos(a) * r, y: 2 + t * 8, z: Math.sin(a) * r }, 0) }
+  b.blob(YELLOW, 0.6, { y: 11.4 }, 0)
+  return b
 }
 const at3 = (p: Point, y: number): [number, number, number] => [p.x, y, p.z]

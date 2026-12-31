@@ -69,6 +69,8 @@ export class Game {
   private muted = store.muted
   private bot?: Bot
   private index = 0
+  /** Whether the parcels are presents. On the title screen it follows the shift that's picked. */
+  private christmas = false
   private shown = 0
   private accumulator = 0
   private last = 0
@@ -111,12 +113,23 @@ export class Game {
   private look(dt: number, snap = false) { this.view.update(this.red.root.position, this.round.plane, dt, this.aside, snap) }
   private get aside() { return this.mode === 'title' ? this.canvas.clientWidth > this.canvas.clientHeight ? 0.2 : 0.0001 : 0 }
   private wake() { try { this.sound ??= new Sound(this.muted); this.sound.setActive(true) } catch { /* sound is optional */ } }
-  private get christmas() { return this.round.def.id === 'christmas' }
-  private mood(i: number) { const m = this.light.set(MOOD[SHIFTS[i].id]); this.world?.mood(m); paintMood(m.glow); this.lamp.visible = m.glow > 0.5; this.beam = this.christmas ? 0.3 : 1 }
+  private mood(i: number) {
+    const { id } = SHIFTS[i], m = this.light.set(MOOD[id]), christmas = id === 'christmas'
+    if (christmas !== this.christmas) this.wrap(christmas)
+    this.world?.mood(m, christmas, id === 'storm'); paintMood(m.glow); this.lamp.visible = m.glow > 0.5; this.beam = christmas ? 0.3 : 1
+  }
+  /** Turns every parcel into a present, or back again. show() makes most of them afresh. */
+  private wrap(on: boolean) {
+    this.christmas = on; this.cargo.userData.key = ''
+    this.waiting.forEach((m, i) => { m.geometry.dispose(); m.geometry = parcel({ from: i, look: i % 5 }, on).geometry })
+    this.grass.forEach(bin); this.grass.clear()
+    for (const { root } of this.drones) if (root.userData.held) { bin(root.userData.held as Mesh); root.userData.held = undefined }
+  }
   private load(round: Round) {
     this.round = round
     const { id } = round.def
-    this.world?.dispose(); this.world = new World(round.posts, id === 'christmas', id === 'storm' ? 'rain' : id === 'christmas' ? 'snow' : 'wind')
+    this.christmas = id === 'christmas'
+    this.world?.dispose(); this.world = new World(round.posts)
     for (const o of [...this.cast.children, ...this.flights.map(f => f.mesh)]) bin(o)
     this.waiting.clear(); this.grass.clear(); this.flights = []
     this.flocks = round.flocks.map(() => new Birds()); this.drones = round.drones.map(d => new Quad(d.thief)); this.funnels = round.tornados.map(() => new Funnel())

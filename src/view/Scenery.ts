@@ -96,14 +96,23 @@ export function stop(kit: Kit, { x, z, yaw }: { x: number; z: number; yaw: numbe
   g.box(WINDOW, 0.9, 0.7, 0.1, { x: 4.8, y: 1.1, z: 0.92 })
   person(c, 0.6, 2.2, s.colour)
 }
+/** What waits in the yard: parcels, or presents at Christmas. */
+export function stacks({ x, z, yaw }: { x: number; z: number; yaw: number }, colours: number[], present: boolean) {
+  const b = new Batch(); b.offset = { x, z, ry: yaw }
+  for (let i = 0; i < 9; i++) {
+    const u = -11 + i % 3 * 1.6 + (i > 5 ? 0.8 : 0), v = 0.4 + Math.floor(i / 3) * 1.5, c = colours[1 + i % (colours.length - 1)], tape = present ? WHITE : c
+    b.box(present ? c : 0xc79a62, 1.2, 1, 1.2, { x: u, z: v }).box(tape, 1.22, 1.02, 0.34, { x: u, z: v }).box(tape, 0.34, 1.02, 1.22, { x: u, z: v })
+    if (present) for (const s of [-1, 1]) b.blob(WHITE, 0.2, { x: u + s * 0.17, y: 1.1, z: v, sx: 1.3, sy: 0.7 })
+  }
+  return b
+}
 /** The sorting office: red roof, a yard full of parcels, and the biggest pillar box in the county. */
-export function office(kit: Kit, { x, z, yaw }: { x: number; z: number; yaw: number }, colours: number[]) {
+export function office(kit: Kit, { x, z, yaw }: { x: number; z: number; yaw: number }) {
   const at = { x, z }, b = kit.solid.put(at, yaw), c = kit.clean.put(at, yaw), g = kit.glass.put(at, yaw)
   b.quad(0xcdbf9f, 30, 13, 0, 0.8, 0.03).box(CREAM, 15, 4.4, 7, { z: -2 }).gable(0xb8332a, CREAM, 15.6, 2.8, 8.2, { y: 4.4, z: -2 }).box(CREAM, 5, 5.6, 1, { z: 1.4 }).gable(0xb8332a, CREAM, 1.6, 1.5, 5.6, { y: 5.6, z: 1.2, ry: Math.PI / 2 })
   c.box(RED, 11, 1.2, 0.3, { y: 5, z: 2.1, rx: -0.3 })
   for (const u of [-5.6, -3.6, 3.6, 5.6]) { b.box(WHITE, 1.6, 1.6, 0.14, { x: u, y: 1.4, z: 1.5 }); g.box(WINDOW, 1.3, 1.3, 0.2, { x: u, y: 1.55, z: 1.5 }) }
   b.box(0x7c1f1a, 2.4, 2.8, 0.2, { z: 1.94 })
-  for (let i = 0; i < 9; i++) { const u = -11 + i % 3 * 1.6 + (i > 5 ? 0.8 : 0), v = 0.4 + Math.floor(i / 3) * 1.5; c.box(0xc79a62, 1.2, 1, 1.2, { x: u, z: v }).box(colours[1 + i % (colours.length - 1)], 1.22, 1.02, 0.34, { x: u, z: v }).box(colours[1 + i % (colours.length - 1)], 0.34, 1.02, 1.22, { x: u, z: v }) }
   c.cylinder(DARK, 1.2, 0.5, { x: 10.5, z: 1 }, 16).cylinder(RED, 1.1, 4, { x: 10.5, y: 0.5, z: 1 }, 16).cylinder(shade(RED, 0.8), 1.3, 0.35, { x: 10.5, y: 4.5, z: 1 }, 16).cylinder(RED, 1.3, 0.5, { x: 10.5, y: 4.8, z: 1 }, 16, 0.6).box(DARK, 1.2, 0.24, 0.3, { x: 10.5, y: 3.6, z: 2 }).box(CREAM, 0.7, 0.9, 0.2, { x: 10.5, y: 2.2, z: 2.02 })
   person(c, 0, 4, YELLOW); person(c, -3.4, 4.4, RED)
 }
