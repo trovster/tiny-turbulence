@@ -54,7 +54,7 @@ body:not([data-screen=playing]) :is(.hud, .touch-controls), body:not([data-scree
 
 /* Touch controls */
 body:not(.touch) .touch-controls { display: none; }
-.pad { display: grid; place-items: center; align-content: center; width: clamp(64px, 13vmin, 112px); height: clamp(64px, 13vmin, 112px); font-size: clamp(28px, 6vmin, 50px); background: #161d3db8; border: 3px solid #fff6e4a8; border-radius: clamp(14px, 2.9vmin, 24px); touch-action: none; }
+.pad { position: relative; display: grid; place-items: center; align-content: center; width: clamp(64px, 13vmin, 112px); height: clamp(64px, 13vmin, 112px); font-size: clamp(28px, 6vmin, 50px); background: #161d3db8; border: 3px solid #fff6e4a8; border-radius: clamp(14px, 2.9vmin, 24px); touch-action: none; }
 .pad svg :is(path, circle) { stroke-width: 2.6; }
 .pad span { font-size: clamp(11px, 1.9vmin, 16px); line-height: 1; }
 .pad.pressed { background: var(--yellow); color: var(--ink); border-color: var(--yellow); scale: .94; }
